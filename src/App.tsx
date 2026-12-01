@@ -179,7 +179,7 @@ export default function App() {
     document.documentElement.lang = isFa ? 'fa' : 'en';
     document.documentElement.dir = isFa ? 'rtl' : 'ltr';
 
-    const pathOnly = currentPath.split('?')[0];
+    const pathOnly = currentPath.split('?')[0].replace(/\/+$/, '') || '/';
     const articleMatch = pathOnly.match(/^\/articles\/([^/]+)\/?$/);
     const articleSlug = articleMatch ? decodeURIComponent(articleMatch[1]) : '';
     const article = articleSlug
@@ -218,7 +218,11 @@ export default function App() {
     if (canonical) {
       const known = Boolean(pageTitlesFa[pathOnly]) || Boolean(article);
       if (known) {
-        const target = article ? `/articles/${article.slug}` : pathOnly;
+        const target = article
+          ? `/articles/${article.slug}/`
+          : pathOnly === '/'
+            ? '/'
+            : `${pathOnly}/`;
         canonical.href = new URL(target, 'https://sinazarghami.ir').href;
       }
     }
@@ -254,7 +258,7 @@ export default function App() {
   };
 
   // پارس کردن مسیر فعلی و کوئری‌ها
-  const pathOnly = currentPath.split('?')[0];
+  const pathOnly = currentPath.split('?')[0].replace(/\/+$/, '') || '/';
   const searchParams = new URLSearchParams(currentPath.includes('?') ? currentPath.split('?')[1] : '');
 
   // استخراج پارامترهای صفحه فیلتر (/filter?type=gear&val=...)

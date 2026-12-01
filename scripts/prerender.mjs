@@ -52,6 +52,11 @@ const esc = (value) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
+// Cloudflare Pages serves `dist/<route>/index.html` at `/<route>/` (and 308s
+// `/<route>` to it), so every internal link, canonical and sitemap entry must
+// use the trailing-slash form to match what the server actually returns.
+const href = (path) => (path === '/' ? '/' : `/${String(path).replace(/^\/+|\/+$/g, '')}/`);
+
 /** Jalali (Persian calendar) date string such as ۱۴۰۳/۱۱/۱۵ -> ISO 8601. */
 function jalaliToIso(value) {
   const digits = String(value || '').replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
@@ -119,16 +124,16 @@ const NAV = [
 function navHtml(active) {
   const links = NAV.map(
     ([path, label, key]) =>
-      `<a href="${path}"${key === active ? ' aria-current="page"' : ''}>${esc(label)}</a>`,
+      `<a href="${href(path)}"${key === active ? ' aria-current="page"' : ''}>${esc(label)}</a>`,
   ).join('');
   return `<header class="ssr-nav">
   <a class="ssr-brand" href="/">${esc(profile.nameFa || 'سینا ضرغامی')}</a>
-  <nav>${links}<a class="ssr-cta" href="/order">ثبت پروژه</a></nav>
+  <nav>${links}<a class="ssr-cta" href="${href('/order')}">ثبت پروژه</a></nav>
 </header>`;
 }
 
 function footerHtml() {
-  const links = NAV.map(([path, label]) => `<a href="${path}">${esc(label)}</a>`).join('');
+  const links = NAV.map(([path, label]) => `<a href="${href(path)}">${esc(label)}</a>`).join('');
   return `<footer class="ssr-footer">
   <p><strong>${esc(profile.nameFa || 'سینا ضرغامی')}</strong> — ${esc(profile.taglineFa || '')}</p>
   <nav>${links}</nav>
@@ -173,7 +178,7 @@ const STYLE = `<style>
 /* ----------------------------------------------------------------------- */
 
 function page({ route, title, description, body, jsonLd, robots }) {
-  const canonical = `${SITE}${route === '/' ? '/' : route}`;
+  const canonical = `${SITE}${href(route)}`;
   const ogImage = `${SITE}${photos[0]?.imageUrl || '/favicon.svg'}`;
   let html = template;
 
@@ -281,12 +286,12 @@ const websiteLd = {
 {
   const cards = homeCategoryCards
     .map(
-      (c) => `<div class="ssr-card"><h3>${esc(c.titleFa)}</h3><p>${esc(c.subtitleFa || '')}</p><a href="${esc(c.targetPath || '/')}">مشاهده</a></div>`,
+      (c) => `<div class="ssr-card"><h3>${esc(c.titleFa)}</h3><p>${esc(c.subtitleFa || '')}</p><a href="${href(c.targetPath || '/')}">مشاهده</a></div>`,
     )
     .join('');
   const latestArticles = articles
     .slice(0, 5)
-    .map((a) => `<li><a href="/articles/${esc(a.slug)}">${esc(a.titleFa)}</a> — ${esc(a.excerptFa || '')}</li>`)
+    .map((a) => `<li><a href="${href(`/articles/${a.slug}`)}">${esc(a.titleFa)}</a> — ${esc(a.excerptFa || '')}</li>`)
     .join('');
   const trips = expeditions
     .map((e) => `<li><strong>${esc(e.titleFa)}</strong> — ${esc(e.locationFa || '')}</li>`)
@@ -305,7 +310,7 @@ const websiteLd = {
 <ul class="ssr-list">${trips}</ul>
 <h2>پروژه‌های نرم‌افزاری</h2>
 <ul class="ssr-list">${tools}</ul>
-<p><a href="/order">درخواست استعلام پروژه عکاسی یا فیلمبرداری</a></p>`;
+<p><a href="${href('/order')}">درخواست استعلام پروژه عکاسی یا فیلمبرداری</a></p>`;
 
   write(
     '/',
@@ -335,7 +340,7 @@ const websiteLd = {
 <h1>نمونه‌کارهای عکاسی و فیلمبرداری سینا ضرغامی</h1>
 <p class="ssr-lead">مجموعه‌ای از پروژه‌های عکاسی منظره، هوایی و صنعتی، فیلمبرداری تبلیغاتی و مستندسازی که توسط سینا ضرغامی در سراسر ایران اجرا شده است.</p>
 <div class="ssr-grid">${items}</div>
-<p><a href="/order">استعلام پروژه عکاسی یا فیلمبرداری</a> · <a href="/articles">مطالعه آموزش‌های تخصصی</a></p>`;
+<p><a href="${href('/order')}">استعلام پروژه عکاسی یا فیلمبرداری</a> · <a href="${href('/articles')}">مطالعه آموزش‌های تخصصی</a></p>`;
   write(
     '/portfolio',
     page({
@@ -369,7 +374,7 @@ const websiteLd = {
 <h1>سفرها، تورها و مسترکلاس‌های عکاسی سینا ضرغامی</h1>
 <p class="ssr-lead">سفرهای اکتشافی و کارگاه‌های میدانی عکاسی در بکرترین اقلیم‌های ایران؛ از کویر لوت و ریگ یلان تا جزایر هرمز و قشم و رشته‌کوه البرز.</p>
 <div class="ssr-grid">${items}</div>
-<p><a href="/order">رزرو یا استعلام سفر و تور عکاسی</a></p>`;
+<p><a href="${href('/order')}">رزرو یا استعلام سفر و تور عکاسی</a></p>`;
   write(
     '/trips',
     page({
@@ -429,7 +434,7 @@ ${sections}`;
   const items = articles
     .map(
       (a) => `<article class="ssr-card">
-  <h3><a href="/articles/${esc(a.slug)}">${esc(a.titleFa)}</a></h3>
+  <h3><a href="${href(`/articles/${a.slug}`)}">${esc(a.titleFa)}</a></h3>
   <p>${esc(a.excerptFa || '')}</p>
   <p>${esc(a.categoryFa || '')}${a.publishedAt ? ` · ${esc(a.publishedAt)}` : ''}</p>
 </article>`,
@@ -467,9 +472,9 @@ for (const article of articles) {
 <article>
 <h1>${esc(title)}</h1>
 <p class="ssr-lead">${esc(summary)}</p>
-<p><a href="/articles">بازگشت به فهرست مقالات</a>${article.categoryFa ? ` · ${esc(article.categoryFa)}` : ''}${article.publishedAt ? ` · ${esc(article.publishedAt)}` : ''}</p>
+<p><a href="${href('/articles')}">بازگشت به فهرست مقالات</a>${article.categoryFa ? ` · ${esc(article.categoryFa)}` : ''}${article.publishedAt ? ` · ${esc(article.publishedAt)}` : ''}</p>
 ${paragraphs(article.contentFa)}
-<p><a href="/order">درخواست اجرای پروژه با این استاندارد</a></p>
+<p><a href="${href('/order')}">درخواست اجرای پروژه با این استاندارد</a></p>
 </article>`;
   write(
     route,
@@ -487,7 +492,7 @@ ${paragraphs(article.contentFa)}
         ...(iso ? { datePublished: iso, dateModified: iso } : {}),
         author: { '@type': 'Person', name: 'سینا ضرغامی', url: SITE },
         publisher: { '@id': `${SITE}/#person` },
-        mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE}${route}` },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE}${href(route)}` },
       },
     }),
   );
@@ -533,7 +538,7 @@ ${paragraphs(article.contentFa)}
 ${paragraphs(aboutBio.storyFa)}
 ${aboutBio.philosophyFa ? `<h2>فلسفه کاری</h2>${paragraphs(aboutBio.philosophyFa)}` : ''}
 ${specialties ? `<h2>تخصص‌ها</h2><ul class="ssr-list">${specialties}</ul>` : ''}
-<p><a href="/portfolio">مشاهده نمونه‌کارها</a> · <a href="/order">تماس و استعلام پروژه</a></p>`;
+<p><a href="${href('/portfolio')}">مشاهده نمونه‌کارها</a> · <a href="${href('/order')}">تماس و استعلام پروژه</a></p>`;
   write(
     '/about',
     page({
@@ -603,7 +608,7 @@ ${specialties ? `<h2>تخصص‌ها</h2><ul class="ssr-list">${specialties}</ul
 ${urls
   .map(
     ([path, priority]) =>
-      `  <url><loc>${SITE}${path}</loc><lastmod>${today}</lastmod><priority>${priority}</priority></url>`,
+      `  <url><loc>${SITE}${href(path)}</loc><lastmod>${today}</lastmod><priority>${priority}</priority></url>`,
   )
   .join('\n')}
 </urlset>
