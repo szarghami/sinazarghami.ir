@@ -76,12 +76,16 @@ export const Footer: React.FC<FooterProps> = ({
                 <span>{location}</span>
               </p>
             </div>
-            <button
-              onClick={() => onNavigate('/order')}
+            <a
+              href="/order"
+              onClick={(event) => {
+                event.preventDefault();
+                onNavigate('/order');
+              }}
               className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold rounded-lg transition-all shadow-xs cursor-pointer self-start md:self-auto"
             >
               {isFa ? 'ثبت سفارش و استعلام فوری' : 'Inquire Commission'}
-            </button>
+            </a>
           </div>
 
           {/* کارت‌های راه ارتباطی */}
@@ -161,12 +165,16 @@ export const Footer: React.FC<FooterProps> = ({
         {/* ۲. ردیف پیوندهای صفحات و ناوبری داخلی */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-stone-100">
           <div className="space-y-1 text-center md:text-start">
-            <button
-              onClick={() => onNavigate('/')}
+            <a
+              href="/"
+              onClick={(event) => {
+                event.preventDefault();
+                onNavigate('/');
+              }}
               className="text-lg font-bold tracking-tight text-stone-900 hover:text-amber-800 transition-colors cursor-pointer"
             >
               {isFa ? 'سینا ضرغامی' : 'Sina Zarghami'}
-            </button>
+            </a>
             <p className="text-xs text-stone-500">
               {isFa
                 ? 'عکاس، فیلمبردار، راهنمای رسمی اکوتوریسم و توسعه‌دهنده نرم‌افزار'
@@ -177,13 +185,17 @@ export const Footer: React.FC<FooterProps> = ({
           {/* پیوندهای منو در فوتر */}
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-stone-600">
             {quickNav.map((link) => (
-              <button
+              <a
                 key={link.path}
-                onClick={() => onNavigate(link.path)}
+                href={link.path}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNavigate(link.path);
+                }}
                 className="hover:text-amber-800 transition-colors cursor-pointer"
               >
                 {isFa ? link.labelFa : link.labelEn}
-              </button>
+              </a>
             ))}
           </div>
         </div>

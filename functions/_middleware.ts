@@ -40,6 +40,15 @@ function isHtml(response: Response): boolean {
   return (response.headers.get('Content-Type') || '').toLowerCase().includes('text/html');
 }
 
+// مسیرهایی که در زمان ساخت HTML استاتیک ندارند اما باید با وضعیت ۲۰۰ سرو شوند
+// (پنل مدیریت و ریدایرکت‌های قدیمی که سمت کلاینت انجام می‌شوند).
+const SOFT_ROUTES = new Set(['/studio', '/expeditions', '/commercial', '/prints', '/works']);
+
+function isLegacyOrSoftRoute(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  return SOFT_ROUTES.has(clean);
+}
+
 export async function onRequest(context: Context): Promise<Response> {
   const url = new URL(context.request.url);
   const response = await context.next();
@@ -59,5 +68,13 @@ export async function onRequest(context: Context): Promise<Response> {
 
   const indexUrl = new URL('/index.html', url);
   if (!context.env.ASSETS) return response;
-  return context.env.ASSETS.fetch(new Request(indexUrl.toString(), { method: 'GET' }));
+  const fallback = await context.env.ASSETS.fetch(new Request(indexUrl.toString(), { method: 'GET' }));
+
+  // اگر مسیر واقعی وجود ندارد، همان پوسته‌ی اپ را با کد وضعیت ۴۰۴ برمی‌گردانیم
+  // تا گوگل آن را «صفحه‌ی موجود» تلقی نکند (جلوگیری از soft-404).
+  if (isLegacyOrSoftRoute(url.pathname)) return fallback;
+  return new Response(fallback.body, {
+    status: 404,
+    headers: fallback.headers,
+  });
 }

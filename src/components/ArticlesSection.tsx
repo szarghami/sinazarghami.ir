@@ -43,15 +43,9 @@ export const ArticlesSection: React.FC<ArticlesSectionProps> = ({
 
   // همگام‌سازی با پارامتر slug از URL
   useEffect(() => {
-    if (initialSlug) {
-      setActiveSlug(initialSlug);
-    } else {
-      const params = new URLSearchParams(window.location.search);
-      const urlSlug = params.get('slug');
-      if (urlSlug) {
-        setActiveSlug(urlSlug);
-      }
-    }
+    const urlSlug =
+      initialSlug || new URLSearchParams(window.location.search).get('slug') || null;
+    setActiveSlug(urlSlug);
   }, [initialSlug]);
 
   const activeArticle = activeSlug
@@ -99,7 +93,7 @@ export const ArticlesSection: React.FC<ArticlesSectionProps> = ({
 
   const handleOpenArticle = (art: ArticleItem) => {
     setActiveSlug(art.slug);
-    onNavigate(`/articles?slug=${encodeURIComponent(art.slug)}`);
+    onNavigate(`/articles/${encodeURIComponent(art.slug)}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -151,7 +145,7 @@ export const ArticlesSection: React.FC<ArticlesSectionProps> = ({
       dateModified: activeArticle.publishedAt,
       mainEntityOfPage: {
         '@type': 'WebPage',
-        '@id': `https://sinazarghami.ir/articles?slug=${activeArticle.slug}`,
+        '@id': `https://sinazarghami.ir/articles/${activeArticle.slug}`,
       },
     };
 

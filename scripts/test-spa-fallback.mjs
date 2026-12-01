@@ -39,13 +39,24 @@ const results = [];
 const check = (name, ok) => results.push([name, ok]);
 
 {
-  const { context, assets } = makeContext('/portfolio', {
+  const { context, assets } = makeContext('/studio', {
     accept: 'text/html,application/xhtml+xml',
     nextStatus: 404,
   });
   const response = await onRequest(context);
-  check('navigation falls back to index.html', response.status === 200);
+  check('soft route falls back to index.html with 200', response.status === 200);
   check('fallback serves /index.html', assets.length === 1 && assets[0] === '/index.html');
+}
+
+{
+  const { context, assets } = makeContext('/some-unknown-page', {
+    accept: 'text/html,application/xhtml+xml',
+    nextStatus: 404,
+  });
+  const response = await onRequest(context);
+  check('unknown navigation still serves the SPA shell', assets.length === 1 && assets[0] === '/index.html');
+  check('unknown navigation returns 404 status (no soft-404)', response.status === 404);
+  check('unknown navigation body is html', (response.headers.get('Content-Type') || '').includes('text/html'));
 }
 
 {

@@ -122,6 +122,16 @@ export default function App() {
       setCurrentPath(redirect);
       return;
     }
+    // آدرس‌های قدیمی مقاله با پارامتر ?slug= به مسیر تمیز /articles/<slug> هدایت می‌شوند.
+    if (pathOnly === '/articles') {
+      const legacySlug = new URLSearchParams(window.location.search).get('slug');
+      if (legacySlug) {
+        const clean = `/articles/${encodeURIComponent(legacySlug)}`;
+        window.history.replaceState({}, '', clean);
+        setCurrentPath(clean);
+        return;
+      }
+    }
     if (window.location.hash === '#admin') {
       setIsAdminOpen(true);
     }
@@ -170,6 +180,11 @@ export default function App() {
     document.documentElement.dir = isFa ? 'rtl' : 'ltr';
 
     const pathOnly = currentPath.split('?')[0];
+    const articleMatch = pathOnly.match(/^\/articles\/([^/]+)\/?$/);
+    const articleSlug = articleMatch ? decodeURIComponent(articleMatch[1]) : '';
+    const article = articleSlug
+      ? (content.articles || []).find((item) => item.slug === articleSlug || item.id === articleSlug)
+      : undefined;
 
     const pageTitlesFa: Record<string, string> = {
       '/': 'سینا ضرغامی | عکاس، فیلمبردار و توسعه‌دهنده',
@@ -195,15 +210,33 @@ export default function App() {
       '/filter': 'Technique & Gear Archive | Sina Zarghami',
     };
 
-    document.title = (isFa ? pageTitlesFa[pathOnly] : pageTitlesEn[pathOnly]) || (isFa ? 'سینا ضرغامی' : 'Sina Zarghami');
+    document.title = article
+      ? `${isFa ? article.titleFa : article.titleEn} | ${isFa ? 'سینا ضرغامی' : 'Sina Zarghami'}`
+      : (isFa ? pageTitlesFa[pathOnly] : pageTitlesEn[pathOnly]) || (isFa ? 'سینا ضرغامی' : 'Sina Zarghami');
+
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (canonical && pageTitlesFa[pathOnly]) {
-      const url = new URL(pathOnly, 'https://sinazarghami.ir');
-      const slug = new URLSearchParams(currentPath.split('?')[1] || '').get('slug');
-      if (pathOnly === '/articles' && slug) url.searchParams.set('slug', slug);
-      canonical.href = url.href;
+    if (canonical) {
+      const known = Boolean(pageTitlesFa[pathOnly]) || Boolean(article);
+      if (known) {
+        const target = article ? `/articles/${article.slug}` : pathOnly;
+        canonical.href = new URL(target, 'https://sinazarghami.ir').href;
+      }
     }
-  }, [language, currentPath]);
+
+    // صفحاتی که نباید ایندکس شوند: آرشیو داینامیک، پنل مدیریت و مسیر ناشناخته.
+    const shouldNoindex = pathOnly === '/filter' || pathOnly === '/studio' || (!pageTitlesFa[pathOnly] && !article);
+    let robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (shouldNoindex) {
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.name = 'robots';
+        document.head.appendChild(robots);
+      }
+      robots.content = 'noindex,follow';
+    } else if (robots) {
+      robots.content = 'index,follow,max-image-preview:large,max-snippet:-1';
+    }
+  }, [language, currentPath, content]);
 
   const handleToggleLanguage = () => {
     setLanguage((prev) => (prev === 'fa' ? 'en' : 'fa'));
@@ -228,8 +261,12 @@ export default function App() {
   const filterType = (searchParams.get('type') as 'gear' | 'technique') || 'gear';
   const filterVal = searchParams.get('val') || '';
 
-  // استخراج اسلاگ مقالات (/articles?slug=...)
-  const articleSlug = searchParams.get('slug') || undefined;
+  // استخراج اسلاگ مقالات از مسیر تمیز (/articles/<slug>) با پشتیبانی از پارامتر قدیمی ?slug=
+  const articlePathMatch = pathOnly.match(/^\/articles\/([^/]+)\/?$/);
+  const articleSlug = articlePathMatch
+    ? decodeURIComponent(articlePathMatch[1])
+    : searchParams.get('slug') || undefined;
+  const isArticlesRoute = pathOnly === '/articles' || Boolean(articlePathMatch);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FCFCFD] text-[#121316]">
@@ -323,7 +360,7 @@ export default function App() {
         )}
 
         {/* ۵. صفحه مقالات و آموزش‌های تخصصی سئومحور (/articles) */}
-        {pathOnly === '/articles' && (
+        {isArticlesRoute && (
           <ArticlesSection
             articles={content.articles || []}
             language={language}
@@ -387,7 +424,7 @@ export default function App() {
         )}
 
         {/* ۱۱. مسیر ناشناخته */}
-        {!KNOWN_PATHS.has(pathOnly) && (
+        {!KNOWN_PATHS.has(pathOnly) && !articlePathMatch && (
           <NotFoundPage language={language} onNavigate={navigateTo} />
         )}
         </Suspense>
