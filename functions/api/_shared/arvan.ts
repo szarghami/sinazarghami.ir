@@ -281,7 +281,7 @@ export async function setObjectAcl(config: ArvanConfig, key: string): Promise<vo
   });
   if (response.ok) return;
   const text = await response.text().catch(() => '');
-  throw new Error(s3Error(text) || `ØªÙ†Ø¸ÛŒÙ… Ø¯Ø³ØªØ±Ø³ÛŒ Ø¹Ù…ÙˆÙ…ÛŒ Ù†Ø§Ù…ÙˆÙÙ‚ Ø¨ÙˆØ¯ (${response.status}).`);
+  throw new Error(s3Error(text) || `تنظیم دسترسی عمومی ناموفق بود (${response.status}).`);
 }
 
 /** کلید همه‌ی آبجکت‌های زیر یک پیشوند (حداکثر `limit` مورد). */
@@ -304,7 +304,7 @@ export async function listObjectKeys(
     const response = await arvanRequest(config, 'GET', '', { query });
     if (!response.ok) {
       const text = await response.text().catch(() => '');
-      throw new Error(s3Error(text) || `Ø®ÙˆØ§Ù†Ø¯Ù† ÙÙ‡Ø±Ø³Øª Ø§Ø¨Ø± Ù†Ø§Ù…ÙˆÙÙ‚ Ø¨ÙˆØ¯ (${response.status}).`);
+      throw new Error(s3Error(text) || `خواندن فهرست ابر ناموفق بود (${response.status}).`);
     }
 
     const xml = await response.text();
@@ -432,6 +432,14 @@ export function keyFromPublicUrl(config: ArvanConfig, url: string): string | nul
   if (!url.startsWith(base)) return null;
   const key = url.slice(base.length).split(/[?#]/)[0];
   return key && isSafeArvanKey(config, key) ? key : null;
+}
+
+/** کلید آبجکت را از مسیر پروکسی هم‌دامنه‌ی `/media/arvan/...` برمی‌گرداند. */
+export function keyFromProxyUrl(config: ArvanConfig, url: string): string | null {
+  const match = /^\/media\/arvan\/(.+?)(?:[?#]|$)/.exec(url.trim());
+  if (!match) return null;
+  const key = decodeURIComponent(match[1]);
+  return isSafeArvanKey(config, key) ? key : null;
 }
 
 export function publicUrlFor(config: ArvanConfig, key: string): string {

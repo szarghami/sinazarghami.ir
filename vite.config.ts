@@ -7,21 +7,27 @@ export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
-      alias: {
-        '@': path.resolve(import.meta.dirname, '.'),
-      },
+      alias: [
+        {find: '@', replacement: path.resolve(import.meta.dirname, '.')},
+        // Preact compat keeps the React API while removing the ~210 KB react-dom
+        // runtime. This matters because Iranian mobile networks routinely cut
+        // responses above roughly 60 KB.
+        {find: /^react\/jsx-runtime$/, replacement: 'preact/jsx-runtime'},
+        {find: /^react\/jsx-dev-runtime$/, replacement: 'preact/jsx-dev-runtime'},
+        {find: /^react-dom\/client$/, replacement: 'preact/compat/client'},
+        {find: /^react-dom$/, replacement: 'preact/compat'},
+        {find: /^react$/, replacement: 'preact/compat'},
+      ],
     },
     build: {
-      chunkSizeWarningLimit: 400,
+      chunkSizeWarningLimit: 60,
       rollupOptions: {
         output: {
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('hls.js')) return 'hls';
             if (id.includes('lucide-react')) return 'icons';
-            // react-dom جدا می‌شود تا هیچ فایلی از سقف ~۶۰ کیلوبایتی شبکه‌ی ایران رد نشود.
-            if (id.includes('react-dom') || id.includes('scheduler')) return 'react-dom';
-            if (id.includes('react')) return 'react';
+            if (id.includes('preact')) return 'preact';
             return 'vendor';
           },
         },

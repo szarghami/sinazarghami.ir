@@ -1,11 +1,5 @@
-import {
-  getGitHubFile,
-  isValidContent,
-  json,
-  putGitHubFile,
-  requireAdmin,
-  type Env,
-} from './_shared/runtime';
+import { json, requireAdmin, type Env } from './_shared/runtime';
+import { publishContent, readLiveContent } from './_shared/contentStore';
 import { prepareEnglishFields } from './_shared/translateContent';
 import { translateLatestContent } from './_shared/translationJob';
 
@@ -15,20 +9,22 @@ interface Context {
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 
-const CONTENT_PATH = 'public/site-data.json';
-const MAX_CONTENT_BYTES = 1_500_000;
-
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   const session = await requireAdmin(request, env);
   if (!session) return json({ success: false, error: 'Unauthorized.' }, 401);
 
   try {
-    const file = await getGitHubFile(env, CONTENT_PATH);
-    if (!file) return json({ success: false, error: 'site-data.json not found.' }, 404);
-    return json({ success: true, content: JSON.parse(file.content), sha: file.sha });
+    const live = await readLiveContent(env);
+    if (!live) return json({ success: false, error: 'site-data.json not found.' }, 404);
+    return json({
+      success: true,
+      content: live.content,
+      sha: live.commitSha || null,
+      version: live.version,
+    });
   } catch (error) {
     return json(
-      { success: false, error: error instanceof Error ? error.message : 'GitHub read failed.' },
+      { success: false, error: error instanceof Error ? error.message : 'Content read failed.' },
       503,
     );
   }
@@ -38,49 +34,35 @@ export async function onRequestPost({ request, env, waitUntil }: Context): Promi
   const session = await requireAdmin(request, env);
   if (!session) return json({ success: false, error: 'Unauthorized.' }, 401);
 
-  let content: unknown;
+  let content: Record<string, unknown>;
   try {
-    content = await request.json();
+    content = (await request.json()) as Record<string, unknown>;
   } catch {
     return json({ success: false, error: 'Invalid JSON body.' }, 400);
   }
-  if (!isValidContent(content)) {
-    return json({ success: false, error: 'ساختار محتوا معتبر نیست.' }, 400);
-  }
 
   try {
-    let file = await getGitHubFile(env, CONTENT_PATH);
-    let previous: Record<string, unknown> | null = null;
-    try { if (file) previous = JSON.parse(file.content) as Record<string, unknown>; } catch { /* no previous snapshot */ }
-    const pending = prepareEnglishFields(content as Record<string, unknown>, previous);
-    const translation = { translated: 0, failed: 0, pending };
-    const serialized = JSON.stringify(content);
-    if (new TextEncoder().encode(serialized).byteLength > MAX_CONTENT_BYTES) return json({ success: false, error: 'حجم محتوا بیش از حد مجاز است.' }, 413);
-    let commitSha: string;
-    try {
-      commitSha = await putGitHubFile(
-        env,
-        CONTENT_PATH,
-        `${serialized}\n`,
-        'content: publish from admin studio',
-        file?.sha,
-      );
-    } catch (error) {
-      if (!String(error).includes('409')) throw error;
-      file = await getGitHubFile(env, CONTENT_PATH);
-      commitSha = await putGitHubFile(
-        env,
-        CONTENT_PATH,
-        `${serialized}\n`,
-        'content: publish from admin studio',
-        file?.sha,
-      );
+    const previous = await readLiveContent(env);
+    const pending = prepareEnglishFields(content, previous?.content || null);
+    const result = await publishContent(env, content, waitUntil);
+    if (pending && waitUntil) {
+      waitUntil(translateLatestContent(env).catch(() => undefined));
     }
-    if (pending && waitUntil) waitUntil(translateLatestContent(env).catch(() => undefined));
-    return json({ success: true, content, commitSha, translation });
+    return json({
+      success: true,
+      content: result.content,
+      commitSha: result.commitSha || null,
+      version: result.version,
+      githubSync: result.githubSync,
+      ...(result.warning ? { warning: result.warning } : {}),
+      translation: { translated: 0, failed: 0, pending },
+    });
   } catch (error) {
     return json(
-      { success: false, error: error instanceof Error ? error.message : 'GitHub write failed.' },
+      {
+        success: false,
+        error: error instanceof Error ? error.message : 'Content publish failed.',
+      },
       503,
     );
   }

@@ -52,6 +52,31 @@ const esc = (value) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
+// آدرس هم‌دامنه‌ی آروان برای وقتی که فایل مستقیم (۴۰۳ یا قطعی) باز نشود.
+function arvanFallback(url) {
+  if (!url) return '';
+  const match =
+    /^https?:\/\/[^/]*arvanstorage\.ir\/[^/]+\/(.+)$/i.exec(url) ||
+    /^https?:\/\/[^/]+\/(?:[^/]+\/)?(media\/.+)$/i.exec(url);
+  return match ? `/media/arvan/${match[1].split(/[?#]/)[0]}` : '';
+}
+
+/**
+ * یک تگ <img> واقعی می‌سازد تا تصویر حتی بدون اجرای React هم دیده شود.
+ * data-arvan-fallback به اسکریپت درون index.html اجازه می‌دهد در صورت خطا
+ * همان فایل را از مسیر هم‌دامنه‌ی سایت بارگذاری کند.
+ */
+function img(url, alt, opts = {}) {
+  if (!url) return '';
+  const fallback = arvanFallback(url);
+  const loading = opts.eager
+    ? 'loading="eager" fetchpriority="high"'
+    : 'loading="lazy"';
+  const cls = opts.cls ? ` class="${esc(opts.cls)}"` : '';
+  const fallbackAttr = fallback ? ` data-arvan-fallback="${esc(fallback)}"` : '';
+  return `<img src="${esc(url)}" alt="${esc(alt)}"${fallbackAttr} ${loading} decoding="async"${cls} />`;
+}
+
 // Cloudflare Pages serves `dist/<route>/index.html` at `/<route>/` (and 308s
 // `/<route>` to it), so every internal link, canonical and sitemap entry must
 // use the trailing-slash form to match what the server actually returns.
@@ -162,10 +187,14 @@ const STYLE = `<style>
   .ssr-lead{font-size:17px;color:#292524}
   .ssr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin:16px 0}
   .ssr-card{border:1px solid #e7e5e4;border-radius:12px;padding:14px 16px;background:#fff}
+  .ssr-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin-bottom:10px;background:#f5f5f4}
   .ssr-card h3{margin-top:0}
+  .ssr-hero{margin:0 0 20px}
+  .ssr-hero img{display:block;width:100%;max-height:460px;object-fit:cover;border-radius:16px;background:#f5f5f4}
   .ssr-card a{color:#b45309;text-decoration:none;font-weight:700}
   .ssr-list{padding-inline-start:18px}
   .ssr-list li{margin-bottom:8px;color:#3f3f46}
+  .ssr-list li img{display:block;max-width:180px;border-radius:8px;margin-bottom:6px;background:#f5f5f4}
   .ssr-footer{border-top:1px solid #e7e5e4;padding:24px 0 40px;font-size:13px;color:#57534e}
   .ssr-footer nav{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}
   .ssr-footer a{color:#57534e;text-decoration:none}
@@ -289,6 +318,16 @@ const websiteLd = {
       (c) => `<div class="ssr-card"><h3>${esc(c.titleFa)}</h3><p>${esc(c.subtitleFa || '')}</p><a href="${href(c.targetPath || '/')}">مشاهده</a></div>`,
     )
     .join('');
+  const heroPhoto = photos.find((p) => p.featured) || photos[0];
+  const hero = heroPhoto
+    ? `<figure class="ssr-hero">${img(heroPhoto.imageUrl, heroPhoto.titleFa || 'نمونه‌کار سینا ضرغامی', { eager: true })}</figure>`
+    : '';
+  const photoGrid = photos
+    .slice(0, 6)
+    .map(
+      (p) => `<a class="ssr-card" href="${href('/portfolio')}">${img(p.imageUrl, p.titleFa || 'نمونه‌کار')}<h3>${esc(p.titleFa)}</h3><p>${esc(p.locationFa || '')}</p></a>`,
+    )
+    .join('');
   const latestArticles = articles
     .slice(0, 5)
     .map((a) => `<li><a href="${href(`/articles/${a.slug}`)}">${esc(a.titleFa)}</a> — ${esc(a.excerptFa || '')}</li>`)
@@ -300,8 +339,10 @@ const websiteLd = {
 
   const body = `
 <h1>سینا ضرغامی؛ عکاس، فیلمبردار، راهنمای سفر و توسعه‌دهنده نرم‌افزار</h1>
+${hero}
 <p class="ssr-lead">${esc(profile.aboutFa)}</p>
 <p>${esc(profile.taglineFa)} — ${esc(profile.locationFa || 'تهران و سراسر ایران')}.</p>
+${photoGrid ? `<h2>نمونه‌کارهای منتخب</h2>\n<div class="ssr-grid">${photoGrid}</div>` : ''}
 <h2>دسته‌بندی‌های اصلی</h2>
 <div class="ssr-grid">${cards}</div>
 <h2>آخرین مقالات و آموزش‌ها</h2>
@@ -330,6 +371,7 @@ const websiteLd = {
   const items = photos
     .map(
       (p) => `<article class="ssr-card">
+  ${img(p.imageUrl, p.titleFa || 'نمونه‌کار')}
   <h3>${esc(p.titleFa)}</h3>
   <p>${esc(p.descriptionFa || '')}</p>
   <p>${esc(p.locationFa || '')} ${p.year ? `· ${esc(p.year)}` : ''}</p>
@@ -364,6 +406,7 @@ const websiteLd = {
   const items = expeditions
     .map(
       (e) => `<article class="ssr-card">
+  ${img(e.coverImage, e.titleFa || 'سفر')}
   <h3>${esc(e.titleFa)}</h3>
   <p>${esc(e.descriptionFa || '')}</p>
   <p>${esc(e.locationFa || '')}${e.durationFa ? ` · ${esc(e.durationFa)}` : ''}${e.seasonFa ? ` · ${esc(e.seasonFa)}` : ''}</p>
@@ -434,6 +477,7 @@ ${sections}`;
   const items = articles
     .map(
       (a) => `<article class="ssr-card">
+  ${img(a.coverImage || a.coverUrl, a.titleFa || 'مقاله')}
   <h3><a href="${href(`/articles/${a.slug}`)}">${esc(a.titleFa)}</a></h3>
   <p>${esc(a.excerptFa || '')}</p>
   <p>${esc(a.categoryFa || '')}${a.publishedAt ? ` · ${esc(a.publishedAt)}` : ''}</p>
@@ -471,6 +515,7 @@ for (const article of articles) {
   const body = `
 <article>
 <h1>${esc(title)}</h1>
+${img(article.coverImage || article.coverUrl, title, { eager: true })}
 <p class="ssr-lead">${esc(summary)}</p>
 <p><a href="${href('/articles')}">بازگشت به فهرست مقالات</a>${article.categoryFa ? ` · ${esc(article.categoryFa)}` : ''}${article.publishedAt ? ` · ${esc(article.publishedAt)}` : ''}</p>
 ${paragraphs(article.contentFa)}
@@ -506,7 +551,7 @@ ${paragraphs(article.contentFa)}
     )
     .join('');
   const bookItems = books
-    .map((b) => `<li><strong>${esc(b.titleFa)}</strong> — ${esc(b.subtitleFa || '')} ${b.statusFa ? `(${esc(b.statusFa)})` : ''}</li>`)
+    .map((b) => `<li>${img(b.coverImage, b.titleFa || 'کتاب')}<strong>${esc(b.titleFa)}</strong> — ${esc(b.subtitleFa || '')} ${b.statusFa ? `(${esc(b.statusFa)})` : ''}</li>`)
     .join('');
   const body = `
 <h1>رزومه، افتخارات و کتاب‌های سینا ضرغامی</h1>

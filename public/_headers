@@ -13,5 +13,20 @@
 /media/*
   Cache-Control: public, max-age=604800
 
-/site-data.json
+/media/legacy/*
   Cache-Control: public, max-age=0, must-revalidate
+
+/site-data.json
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/api/*
+  Cache-Control: no-store
+
+/
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/*/
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/*.html
+  Cache-Control: no-cache, max-age=0, must-revalidate

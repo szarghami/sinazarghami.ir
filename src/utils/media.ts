@@ -73,6 +73,11 @@ export function getReliableImageUrl(url?: string): string {
   return url || '';
 }
 
+/** آدرس فالبک هم‌دامنه برای تصاویر آروان که مستقیم باز نمی‌شوند. */
+export function getImageFallbackUrl(url?: string): string {
+  return arvanProxyUrl(url);
+}
+
 /**
  * تصویر کاور یک پست. اگر پست عکس نداشته باشد، تصویر بندانگشتی اولین ویدیو
  * (مثلاً کاور یوتیوب) استفاده می‌شود.

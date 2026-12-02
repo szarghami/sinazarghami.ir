@@ -8,7 +8,12 @@ import {
   parseJsonObject,
 } from '../_shared/ai';
 import { getGitHubRaw, json, requireAdmin, type Env } from '../_shared/runtime';
-import { getArvanConfig, keyFromPublicUrl, presignObject } from '../_shared/arvan';
+import {
+  getArvanConfig,
+  keyFromProxyUrl,
+  keyFromPublicUrl,
+  presignObject,
+} from '../_shared/arvan';
 
 interface Context {
   request: Request;
@@ -98,7 +103,17 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
 
   if (!image && body.imageUrl) {
     const url = body.imageUrl.trim();
-    if (url.startsWith('/')) {
+    const arvanConfig = getArvanConfig(env);
+    const proxyKey = arvanConfig ? keyFromProxyUrl(arvanConfig, url) : null;
+    if (arvanConfig && proxyKey) {
+      const remote = await fetchRemoteImage(
+        await presignObject(arvanConfig, 'GET', proxyKey, {}, 300),
+      );
+      if (!remote.ok) {
+        return json({ success: false, error: remote.error }, remote.status === 403 ? 502 : 400);
+      }
+      image = remote.part;
+    } else if (url.startsWith('/')) {
       // مسیر داخلی مثل /media/... از مخزن گیت‌هاب خوانده می‌شود
       const repoPath = `public${url}`.replace(/\/{2,}/g, '/');
       try {
@@ -120,7 +135,6 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       // درخواست امضاشده خوانده می‌شود تا تحلیل عکس هیچ‌وقت به تنظیمات
       // دسترسی صندوقچه وابسته نباشد.
       let target = url;
-      const arvanConfig = getArvanConfig(env);
       const arvanKey = arvanConfig ? keyFromPublicUrl(arvanConfig, url) : null;
       if (arvanConfig && arvanKey) {
         target = await presignObject(arvanConfig, 'GET', arvanKey, {}, 300);
@@ -159,9 +173,18 @@ ${body.mode === 'title' ? 'عنوان مناسب پیشنهاد بده.' : body.
   for (const url of (Array.isArray(body.galleryUrls) ? body.galleryUrls : []).slice(0, 4 - extraImages.length)) {
     let extra: { mimeType: string; data: string } | null = null;
     if (url.startsWith('/media/') && !url.includes('..')) {
-      const path = `public${url}`;
-      const raw = await getGitHubRaw(env, path);
-      if (raw) extra = imagePartFromBytes(raw.bytes, mimeFromPath(path) || raw.mimeType);
+      const config = getArvanConfig(env);
+      const proxyKey = config ? keyFromProxyUrl(config, url) : null;
+      if (config && proxyKey) {
+        const remote = await fetchRemoteImage(
+          await presignObject(config, 'GET', proxyKey, {}, 300),
+        );
+        if (remote.ok) extra = remote.part;
+      } else {
+        const path = `public${url}`;
+        const raw = await getGitHubRaw(env, path);
+        if (raw) extra = imagePartFromBytes(raw.bytes, mimeFromPath(path) || raw.mimeType);
+      }
     } else {
       const config = getArvanConfig(env);
       const key = config ? keyFromPublicUrl(config, url) : null;

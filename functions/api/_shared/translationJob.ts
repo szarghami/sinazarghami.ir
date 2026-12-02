@@ -1,16 +1,20 @@
 import { ensureEnglishFields } from './translateContent';
-import { getGitHubFile, putGitHubFile, type Env } from './runtime';
-
-const CONTENT_PATH = 'public/site-data.json';
+import { getGitHubFile, type Env } from './runtime';
+import { publishContent, readLiveContent } from './contentStore';
 
 export async function translateLatestContent(env: Env) {
-  const file = await getGitHubFile(env, CONTENT_PATH);
-  if (!file) throw new Error('site-data.json not found');
-  const content = JSON.parse(file.content) as Record<string, unknown>;
-  const report = await ensureEnglishFields(env, content);
+  const live = await readLiveContent(env);
+  let content: Record<string, unknown>;
+  if (live) {
+    content = live.content;
+  } else {
+    const file = await getGitHubFile(env, 'public/site-data.json');
+    if (!file) throw new Error('site-data.json not found');
+    content = JSON.parse(file.content) as Record<string, unknown>;
+  }
+  const report = await ensureEnglishFields(env, content, live?.content || null);
   if (report.translated) {
-    // Never retry a conflicting write with an old snapshot: the next scheduled run reads fresh content.
-    await putGitHubFile(env, CONTENT_PATH, `${JSON.stringify(content)}\n`, 'content: translate published content', file.sha);
+    await publishContent(env, content);
   }
   if ((report.translated || report.failed || report.pending) && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
     try {

@@ -64,7 +64,7 @@ async function callGoogle(env: Env, options: GeminiOptions): Promise<string> {
           ...(options.json ? { responseMimeType: 'application/json' } : {}),
         },
       }),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(25000),
     },
   );
 
@@ -126,7 +126,7 @@ async function callAlternative(env: Env, provider: 'anthropic' | 'openai', optio
     body: JSON.stringify(anthropic
       ? { model: env.ANTHROPIC_MODEL, max_tokens: 2048, system: options.system, messages: [{ role: 'user', content }] }
       : { model: env.OPENAI_MODEL, messages: [{ role: 'system', content: options.system }, { role: 'user', content }], ...(options.json ? { response_format: { type: 'json_object' } } : {}) }),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(25000),
   });
   if (!response.ok) throw new Error(`${provider} failed (${response.status})`);
   const data = await response.json() as { content?: { type: string; text?: string }[]; choices?: { message?: { content?: string } }[] };

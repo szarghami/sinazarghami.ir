@@ -231,6 +231,10 @@ export interface ChunkedUploadResult {
   success: boolean;
   publicUrl?: string;
   content?: unknown;
+  version?: string;
+  commitSha?: string | null;
+  githubSync?: 'done' | 'pending';
+  warning?: string;
   translation?: { translated: number; failed: number; pending: number };
   error?: string;
   chunkSize?: number;
@@ -506,7 +510,86 @@ export function dataUrlToParts(dataUrl: string): { base64: string; mimeType: str
   };
 }
 
+async function gzipJson(value: unknown): Promise<Uint8Array | null> {
+  const CompressionCtor = (globalThis as { CompressionStream?: typeof CompressionStream })
+    .CompressionStream;
+  if (typeof CompressionCtor !== 'function') return null;
+  try {
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionCtor('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * انتشار سریع: کل JSON فشرده می‌شود و در یک درخواست به KV زنده می‌رسد.
+ * اگر مرورگر CompressionStream نداشت یا حجم فشرده از سقف امن شبکه‌ی ایران
+ * بیشتر شد، مسیر تکه‌ای قدیمی به‌عنوان فالبک اجرا می‌شود.
+ */
 export async function publishSiteContent(content: unknown): Promise<ChunkedUploadResult> {
+  const compressed = await gzipJson(content);
+  if (compressed && compressed.byteLength <= 40 * 1024) {
+    let lastError = 'انتشار محتوا ناموفق بود.';
+    let shouldFallback = false;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await fetchWithTimeout(
+          `/api/content/publish?t=${Date.now()}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Encoding': 'gzip',
+            },
+            credentials: 'same-origin',
+            cache: 'no-store',
+            body: compressed.buffer.slice(
+              compressed.byteOffset,
+              compressed.byteOffset + compressed.byteLength,
+            ) as ArrayBuffer,
+          },
+          60_000,
+        );
+        const data = (await response.json().catch(() => ({}))) as {
+          success?: boolean;
+          content?: unknown;
+          version?: string;
+          commitSha?: string | null;
+          githubSync?: 'done' | 'pending';
+          warning?: string;
+          translation?: { translated: number; failed: number; pending: number };
+          error?: string;
+        };
+        if (response.ok && data.success) {
+          return {
+            success: true,
+            content: data.content,
+            version: data.version,
+            commitSha: data.commitSha ?? null,
+            githubSync: data.githubSync,
+            warning: data.warning,
+            translation: data.translation,
+          };
+        }
+        if (response.status === 404 || response.status === 405) {
+          shouldFallback = true;
+          break;
+        }
+        lastError = data.error || `انتشار محتوا ناموفق بود (${response.status}).`;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : lastError;
+      }
+      if (attempt === 0) await sleep(600);
+    }
+    // A missing route means the deployment predates this endpoint; use the
+    // chunked path. Any other server error is surfaced to the admin.
+    if (!shouldFallback) {
+      return { success: false, error: lastError };
+    }
+  }
+
   const bytes = new TextEncoder().encode(JSON.stringify(content));
   return sendChunked({ kind: 'content', base64: toBase64(bytes), filename: 'site-data.json' });
 }

@@ -1,12 +1,11 @@
 import {
-  getGitHubFile,
   isValidContent,
   json,
   putGitHubBinary,
-  putGitHubFile,
   requireAdmin,
   type Env,
 } from '../_shared/runtime';
+import { publishContent, readLiveContent } from '../_shared/contentStore';
 import { readRequestJson } from '../_shared/request';
 import {
   MAX_CHUNKS,
@@ -33,40 +32,7 @@ interface CompleteBody {
   filename?: string;
 }
 
-const CONTENT_PATH = 'public/site-data.json';
 const MAX_CONTENT_BYTES = 1_500_000;
-const WRITE_ATTEMPTS = 3;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * نوشتن فایل محتوا در گیت‌هاب با تلاش مجدد.
- *
- * هر تلاش sha را از نو می‌خواند؛ اگر بین خواندن و نوشتن کسی فایل را تغییر داده
- * باشد (مثلاً انتشار هم‌زمان از گوشی) گیت‌هاب ۴۰۹ می‌دهد و بدون این کار انتشار
- * برای همیشه شکست می‌خورد.
- */
-async function writeContentWithRetry(env: Env, content: unknown): Promise<string> {
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
-    if (attempt > 0) await sleep(400 * attempt);
-    try {
-      const file = await getGitHubFile(env, CONTENT_PATH);
-      return await putGitHubFile(
-        env,
-        CONTENT_PATH,
-        `${JSON.stringify(content)}\n`,
-        'content: publish from admin studio',
-        file?.sha,
-      );
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error('ثبت محتوا در گیت‌هاب ناموفق بود.');
-}
 const MIME_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/jpg': 'jpg',
@@ -121,24 +87,27 @@ async function handle(request: Request, env: Env, waitUntil?: (promise: Promise<
       return json({ success: false, error: 'ساختار محتوا معتبر نیست.' }, 400);
     }
     try {
-      const file = await getGitHubFile(env, CONTENT_PATH);
-      let previous: Record<string, unknown> | null = null;
-      if (file) {
-        try {
-          const parsed = JSON.parse(file.content) as unknown;
-          if (parsed && typeof parsed === 'object') previous = parsed as Record<string, unknown>;
-        } catch {
-          previous = null;
-        }
-      }
-      const pending = prepareEnglishFields(content as Record<string, unknown>, previous);
+      const previous = await readLiveContent(env);
+      const pending = prepareEnglishFields(content as Record<string, unknown>, previous?.content || null);
       const translation = { translated: 0, failed: 0, pending };
-      const commitSha = await writeContentWithRetry(env, content);
+      const result = await publishContent(
+        env,
+        content as Record<string, unknown>,
+        waitUntil,
+      );
       // تکته‌ها فقط بعد از ثبت موفق پاک می‌شوند؛ وگرنه خطای موقت (مثلاً 503 گیت‌هاب)
       // کل آپلود را از بین می‌برد و باید همه‌ی تکته‌ها از نو فرستاده شوند.
       await deleteChunks(env, body.uploadId, total);
       if (pending && waitUntil) waitUntil(translateLatestContent(env).catch(() => undefined));
-      return json({ success: true, content, commitSha, translation });
+      return json({
+        success: true,
+        content,
+        commitSha: result.commitSha || null,
+        version: result.version,
+        githubSync: result.githubSync,
+        ...(result.warning ? { warning: result.warning } : {}),
+        translation,
+      });
     } catch (error) {
       return json(
         {

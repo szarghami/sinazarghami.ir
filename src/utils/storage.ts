@@ -7,6 +7,9 @@ import { SiteContent } from '../types';
 import { initialSiteContent } from '../data/initialData';
 
 const STORAGE_KEY = 'sina_portfolio_site_data_v5';
+const CONTENT_CACHE_KEY = 'sina_site_server_cache_v1';
+const DRAFT_KEY = 'sina_site_draft_v1';
+const VERSION_KEY = 'sina_site_version_v1';
 const SESSION_AUTH_KEY = 'sina_admin_session_auth_v5';
 const PUBLISH_SNAPSHOT_KEY = 'sina_publish_snapshot_v1';
 
@@ -52,6 +55,42 @@ export function clearPublishSnapshot(): void {
   }
 }
 
+/** پیش‌نویس منتشرنشده فقط برای پنل مدیریت است و هرگز جای محتوای سرور را نمی‌گیرد. */
+export function saveDraft(content: SiteContent): void {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(content));
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
+}
+
+export function getDraft(): SiteContent | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SiteContent>;
+    return parsed && parsed.profile ? mergeWithDefaults(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft(): void {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
+}
+
+export function getCachedServerVersion(): string | null {
+  try {
+    return localStorage.getItem(VERSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * هر فیلدی که در نسخه‌ی ذخیره‌شده نبود با مقدار اولیه پر می‌شود تا افزودن
  * فیلد تازه به مدل داده، سایت را با مقدار undefined نشکند.
@@ -83,37 +122,55 @@ function mergeWithDefaults(parsed: Partial<SiteContent>): SiteContent {
  * دریافت اطلاعات سایت با اولویت سرور اختصاصی جهت هماهنگی کامل بین لپ‌تاپ و گوشی
  */
 export async function fetchRemoteSiteData(): Promise<SiteContent | null> {
-  try {
+  const timeoutFetch = async (url: string): Promise<Response> => {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8000);
-    // بدون پارامتر تازه‌سازی درخواست می‌شود تا مرورگر با ETag اعتبارسنجی کند و
-    // وقتی محتوا تغییر نکرده باشد فقط پاسخ ۳۰۴ سبک دریافت شود، نه کل فایل.
-    const res = await fetch('/site-data.json', {
-      cache: 'no-cache',
-      signal: controller.signal,
-    });
-    window.clearTimeout(timeout);
+    try {
+      return await fetch(url, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: controller.signal,
+      });
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  };
+
+  // نسخه‌ی زنده‌ی KV اولویت دارد؛ این مسیر بدون انتظار برای بیلد کلادفلر
+  // محتوای تازه را برمی‌گرداند.
+  try {
+    const res = await timeoutFetch(`/api/content?t=${Date.now()}`);
+    if (res.ok) {
+      const payload = (await res.json()) as {
+        success?: boolean;
+        version?: string;
+        content?: Partial<SiteContent>;
+      };
+      if (payload.success && payload.content?.profile) {
+        localStorage.setItem(CONTENT_CACHE_KEY, JSON.stringify(payload.content));
+        if (payload.version) localStorage.setItem(VERSION_KEY, payload.version);
+        return mergeWithDefaults(payload.content);
+      }
+    }
+  } catch {
+    // Fall back to the static file below.
+  }
+
+  try {
+    const res = await timeoutFetch(`/site-data.json?t=${Date.now()}`);
     if (res.ok) {
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         throw new Error('پاسخ site-data.json از نوع JSON نیست.');
       }
-      const data = await res.json();
+      const data = (await res.json()) as Partial<SiteContent>;
       if (data && data.profile) {
-        const snapshot = getPublishSnapshot();
-        if (snapshot) {
-          if (JSON.stringify(snapshot.content) !== JSON.stringify(data)) {
-            // سرور هنوز نسخه‌ی تازه را منتشر نکرده است؛ تغییرات محلی حفظ می‌شوند.
-            return null;
-          }
-          clearPublishSnapshot();
-        }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(CONTENT_CACHE_KEY, JSON.stringify(data));
         return mergeWithDefaults(data);
       }
     }
-  } catch (e) {
-    // ادامه با حافظه محلی
+  } catch {
+    // Continue with local cache.
   }
 
   return null;
@@ -132,7 +189,8 @@ export async function syncPasscodeFromServer(): Promise<string> {
  */
 export function loadSiteContent(): SiteContent {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw =
+      localStorage.getItem(CONTENT_CACHE_KEY) || localStorage.getItem(STORAGE_KEY);
     if (!raw) return initialSiteContent;
     const parsed = JSON.parse(raw);
     return mergeWithDefaults(parsed);
@@ -147,6 +205,7 @@ export function loadSiteContent(): SiteContent {
  */
 export function saveSiteContent(content: SiteContent): void {
   try {
+    localStorage.setItem(CONTENT_CACHE_KEY, JSON.stringify(content));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(content));
   } catch (err) {
     console.error('خطا در ذخیره محلی:', err);

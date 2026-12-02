@@ -39,6 +39,11 @@ import {
   setSessionAuthenticated,
   verifySession,
   saveSiteContent,
+  saveDraft,
+  clearDraft,
+  getDraft,
+  getPublishSnapshot,
+  clearPublishSnapshot,
   rememberPublish,
 } from '../utils/storage';
 import { getPostCoverUrl, getReliableImageUrl, smartUploadImage } from '../utils/media';
@@ -102,10 +107,24 @@ interface ServerChecks {
   initialPasscode: boolean;
   passcodeChanged: boolean;
   kv: { bound: boolean; ok: boolean | null; error?: string };
-  github: { configured: boolean; repo: string; branch: string; read?: boolean; error?: string };
+  github: {
+    configured: boolean;
+    repo: string;
+    branch: string;
+    read?: boolean;
+    canPush?: boolean | null;
+    error?: string;
+    writeError?: string;
+  };
   gemini: boolean;
   telegram: boolean;
-  arvan?: { configured: boolean; bucket?: string };
+  arvan?: {
+    configured: boolean;
+    bucket?: string;
+    readable?: boolean | null;
+    status?: number;
+    error?: string;
+  };
 }
 import {
   Lock,
@@ -422,6 +441,10 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
   // استیت‌های انتشار ابری و پشتیبان‌گیری
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishStatus, setPublishStatus] = useState<{ success: boolean; msg: string } | null>(null);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMsg, setRecoveryMsg] = useState<string | null>(null);
+  const [arvanFilesBusy, setArvanFilesBusy] = useState(false);
+  const [arvanFilesMsg, setArvanFilesMsg] = useState<string | null>(null);
   const [telegramTestStatus, setTelegramTestStatus] = useState<string | null>(null);
   const [isProbing, setIsProbing] = useState(false);
   const [probeSteps, setProbeSteps] = useState<ProbeStep[] | null>(null);
@@ -543,6 +566,90 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
       setArvanAclMsg(error instanceof Error ? error.message : 'اصلاح دسترسی ناموفق بود.');
     } finally {
       setArvanAclBusy(false);
+    }
+  };
+
+  /**
+   * محتوایی که فقط در همین مرورگر مانده (پیش‌نویس جدید یا اسنپ‌شات قدیمی)
+   * را پیدا می‌کند و پس از تأیید کاربر به نسخه‌ی زنده منتشر می‌کند.
+   */
+  const handleRecoverLocalDraft = async () => {
+    setRecoveryBusy(true);
+    setRecoveryMsg(null);
+    try {
+      const candidates: SiteContent[] = [];
+      const draft = getDraft();
+      if (draft) candidates.push(draft);
+      const snapshot = getPublishSnapshot();
+      if (snapshot?.content) candidates.push(snapshot.content);
+      try {
+        const raw = window.localStorage.getItem('sina_portfolio_site_data_v5');
+        if (raw) {
+          const parsed = JSON.parse(raw) as SiteContent;
+          if (parsed?.profile) candidates.push(parsed);
+        }
+      } catch {
+        // Ignore a corrupt legacy value.
+      }
+      if (candidates.length === 0) {
+        setRecoveryMsg(isFa ? 'پیش‌نویس محلی پیدا نشد.' : 'No local draft found.');
+        return;
+      }
+      const score = (item: SiteContent) =>
+        (item.photos?.length || 0) * 10 +
+        (item.expeditions?.length || 0) +
+        (item.articles?.length || 0);
+      const best = candidates.sort((a, b) => score(b) - score(a))[0];
+      setRecoveryMsg(
+        isFa
+          ? `نسخه‌ی محلی با ${best.photos?.length || 0} عکس، ${best.expeditions?.length || 0} سفر و ${best.articles?.length || 0} مقاله پیدا شد؛ در حال انتشار...`
+          : 'Local draft found; publishing...',
+      );
+      await persistContent(best);
+      setRecoveryMsg(
+        isFa
+          ? 'نسخه‌ی محلی با موفقیت به نسخه‌ی زنده منتقل شد.'
+          : 'Local draft published.',
+      );
+    } catch (error) {
+      setRecoveryMsg(
+        error instanceof Error ? error.message : isFa ? 'بازیابی ناموفق بود.' : 'Recovery failed.',
+      );
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const handleListArvanFiles = async () => {
+    setArvanFilesBusy(true);
+    setArvanFilesMsg(null);
+    try {
+      const response = await fetch('/api/upload/arvan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'list-all' }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        total?: number;
+        keys?: string[];
+        error?: string;
+      };
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'فهرست فایل‌های آروان دریافت نشد.');
+      }
+      setArvanFilesMsg(
+        isFa
+          ? `${data.total ?? data.keys?.length ?? 0} فایل در آروان پیدا شد. جدیدترین‌ها: ${
+              (data.keys || []).slice(-5).join('، ') || '—'
+            }`
+          : `${data.total ?? 0} Arvan files found.`,
+      );
+    } catch (error) {
+      setArvanFilesMsg(error instanceof Error ? error.message : 'دریافت فهرست ناموفق بود.');
+    } finally {
+      setArvanFilesBusy(false);
     }
   };
 
@@ -1863,7 +1970,7 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
    */
   const persistContent = async (next: SiteContent) => {
     onUpdateContent(next);
-    saveSiteContent(next);
+    saveDraft(next);
     rememberPublish(next, false);
     publishQueueRef.current = next;
     if (publishingRef.current) return;
@@ -1881,6 +1988,8 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
         if (result.content) {
           onUpdateContent(result.content as SiteContent);
           saveSiteContent(result.content as SiteContent);
+          clearDraft();
+          clearPublishSnapshot();
         }
         rememberPublish((result.content as SiteContent) || payload, true);
         const translation = result.translation;
@@ -1894,7 +2003,11 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
         setPublishStatus({
           success: true,
           msg: isFa
-            ? `ذخیره و منتشر شد (${result.chunkCount} تکه). Cloudflare Pages تا چند دقیقه نسخه جدید را نشان می‌دهد.${translationNote}`
+            ? `ذخیره و منتشر شد${result.version ? ` (نسخه ${result.version.slice(0, 19)})` : ''}. ${
+                result.githubSync === 'pending'
+                  ? 'نسخه‌ی زنده فوری فعال شد؛ همگام‌سازی گیت‌هاب در پس‌زمینه انجام می‌شود.'
+                  : 'گیت‌هاب هم به‌روز شد.'
+              }${translationNote}`
             : 'Saved and published.',
         });
         notify(isFa ? 'ذخیره و منتشر شد.' : 'Saved and published.', 'success');
@@ -5231,7 +5344,7 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
                   </h4>
                   <p className="text-xs text-stone-600 leading-relaxed">
                     {isFa
-                      ? 'هر تغییر را با دکمه «ذخیره و انتشار» همان بخش ثبت کن؛ همان دکمه هم در مرورگر ذخیره می‌کند و هم در مخزن گیت‌هاب منتشر می‌کند. این صفحه وضعیت آخرین انتشار، فایل پشتیبان و تست اتصال را نشان می‌دهد.'
+                      ? 'هر تغییر را با دکمه «ذخیره و انتشار» همان بخش ثبت کن؛ نسخه‌ی زنده فوری در کلادفلر فعال می‌شود و گیت‌هاب به‌عنوان نسخه‌ی پشتیبان همگام می‌شود. این صفحه وضعیت آخرین انتشار، بازیابی پیش‌نویس محلی، فایل‌های آروان و تست اتصال را نشان می‌دهد.'
                       : 'Each section saves and publishes with its own button. This page shows status, backups and connection tests.'}
                   </p>
                 </div>
@@ -5247,6 +5360,37 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
                       {publishStatus.msg}
                     </div>
                   )}
+
+                <div className="p-4 bg-amber-50 rounded-xl border border-amber-200 space-y-3 text-xs">
+                  <div className="font-bold text-amber-950">
+                    {isFa ? 'بازیابی محتوایی که فقط در این مرورگر مانده' : 'Recover local draft'}
+                  </div>
+                  <p className="text-[11px] text-amber-900 leading-relaxed">
+                    {isFa
+                      ? 'اگر قبلاً عکس یا متن اضافه کرده‌ای و در گوشی دیده نمی‌شود، احتمالاً نسخه در حافظه‌ی همین مرورگر مانده است. قبل از پاک‌کردن داده‌های مرورگر، این دکمه را بزن.'
+                      : 'Recover content that never reached the server before clearing browser data.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRecoverLocalDraft}
+                    disabled={recoveryBusy || isPublishing}
+                    className="w-full py-2.5 bg-amber-700 hover:bg-amber-800 disabled:opacity-50 text-white font-bold rounded-lg cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    {recoveryBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                    <span>{isFa ? 'بازیابی و انتشار پیش‌نویس محلی' : 'Recover and publish local draft'}</span>
+                  </button>
+                  {recoveryMsg && <p className="text-[11px] text-amber-950">{recoveryMsg}</p>}
+                  <button
+                    type="button"
+                    onClick={handleListArvanFiles}
+                    disabled={arvanFilesBusy}
+                    className="w-full py-2 bg-white hover:bg-amber-100 disabled:opacity-50 border border-amber-300 text-amber-950 font-bold rounded-lg cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    {arvanFilesBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />}
+                    <span>{isFa ? 'فهرست فایل‌های ذخیره‌شده در آروان' : 'List files stored in Arvan'}</span>
+                  </button>
+                  {arvanFilesMsg && <p className="text-[11px] text-amber-950 break-all">{arvanFilesMsg}</p>}
+                </div>
 
                 {/* بخش دانلود و بازیابی فایل پشتیبان (Backup / Restore) */}
                 <div className="p-4 bg-stone-50 rounded-xl border border-stone-200 space-y-3 text-xs">
@@ -5412,10 +5556,12 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
                           },
                           {
                             label: isFa
-                              ? 'توکن گیت‌هاب و دسترسی به مخزن'
-                              : 'GitHub token & repository',
+                              ? 'توکن گیت‌هاب و اجازه‌ی نوشتن'
+                              : 'GitHub token & write access',
                             value:
-                              serverChecks.github.configured && serverChecks.github.read !== false,
+                              serverChecks.github.configured &&
+                              serverChecks.github.read !== false &&
+                              serverChecks.github.canPush !== false,
                           },
                           {
                             label: isFa ? 'کلید هوش مصنوعی (Gemini)' : 'Gemini key',
@@ -5427,7 +5573,9 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
                           },
                           {
                             label: isFa ? 'فضای ابری آروان' : 'Arvan object storage',
-                            value: Boolean(serverChecks.arvan?.configured),
+                            value:
+                              Boolean(serverChecks.arvan?.configured) &&
+                              serverChecks.arvan?.readable !== false,
                           },
                         ].map((row) => (
                           <div key={row.label} className="flex items-center justify-between px-3 py-1.5 gap-2">
@@ -5457,6 +5605,25 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
                             {isFa
                               ? 'KV وصل نیست: در Cloudflare، بخش Pages ← Settings ← Bindings یک KV با نام متغیر ADMIN_KV اضافه کن.'
                               : 'KV not bound: add a KV binding named ADMIN_KV.'}
+                          </div>
+                        )}
+                        {serverChecks.github.canPush === false && (
+                          <div className="px-3 py-2 text-[11px] text-red-700 bg-red-50">
+                            {isFa
+                              ? 'توکن گیت‌هاب فقط خواندنی است یا دسترسی Contents:write ندارد. انتشار زنده از KV کار می‌کند ولی نسخه‌ی پشتیبان گیت‌هاب به‌روز نمی‌شود.'
+                              : 'GitHub token cannot push. Live KV publishing still works, but the backup commit will stay pending.'}
+                          </div>
+                        )}
+                        {serverChecks.github.writeError && (
+                          <div className="px-3 py-2 text-[11px] text-red-700 bg-red-50 break-all">
+                            {serverChecks.github.writeError}
+                          </div>
+                        )}
+                        {serverChecks.arvan?.configured && serverChecks.arvan.readable === false && (
+                          <div className="px-3 py-2 text-[11px] text-amber-800 bg-amber-50">
+                            {isFa
+                              ? `خواندن مستقیم آروان ناموفق است${serverChecks.arvan.status ? ` (${serverChecks.arvan.status})` : ''}؛ نمایش تصاویر از مسیر پروکسی سایت انجام می‌شود.`
+                              : 'Direct Arvan reads failed; images will use the site proxy.'}
                           </div>
                         )}
                         {serverChecks.arvan?.configured && (

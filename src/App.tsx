@@ -7,12 +7,9 @@ import React, { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { Language, PhotoItem, SiteContent } from './types';
 import {
   loadSiteContent,
-  saveSiteContent,
+  saveDraft,
   fetchRemoteSiteData,
-  getPublishSnapshot,
-  rememberPublish,
 } from './utils/storage';
-import { publishSiteContent } from './utils/transport';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { HomeCategoryCards } from './components/HomeCategoryCards';
@@ -153,24 +150,22 @@ export default function App() {
     };
     const hasIdle = typeof window.requestIdleCallback === 'function';
     const handle = hasIdle ? window.requestIdleCallback(refresh, { timeout: 2500 }) : window.setTimeout(refresh, 1200);
+    let lastRefresh = Date.now();
+    const refreshOnFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastRefresh < 30_000) return;
+      lastRefresh = Date.now();
+      refresh();
+    };
+    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('visibilitychange', refreshOnFocus);
     return () => {
       cancelled = true;
       if (hasIdle) window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
+      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('visibilitychange', refreshOnFocus);
     };
-  }, []);
-
-  // اگر تغییر قبلی هرگز منتشر نشده بود (مثلاً شبکه قطع بود)، یک بار دیگر تلاش می‌شود.
-  useEffect(() => {
-    const pending = getPublishSnapshot();
-    if (!pending || pending.publishedAt !== null) return;
-    void publishSiteContent(pending.content).then((result) => {
-      if (!result.success) return;
-      const next = (result.content as SiteContent) || pending.content;
-      saveSiteContent(next);
-      rememberPublish(next, true);
-      setContent(next);
-    });
   }, []);
 
   // بروزرسانی تایتل تب مرورگر و صفات lang / dir
@@ -248,7 +243,7 @@ export default function App() {
 
   const handleUpdateContent = (newContent: SiteContent) => {
     setContent(newContent);
-    saveSiteContent(newContent);
+    saveDraft(newContent);
   };
 
   const openFirstPrintPhoto = () => {

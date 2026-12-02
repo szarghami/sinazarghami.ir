@@ -33,6 +33,56 @@
         );
       })();
     </script>
+    <!-- فالبک تصویر آروان بدون نیاز به React: اگر بسته‌ی اصلی نیامد،
+         تصاویر از پیش‌رندرشده هم از مسیر هم‌دامنه‌ی سایت بارگذاری می‌شوند. -->
+    <script>
+      (function () {
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event.target;
+            if (!target || target.tagName !== 'IMG') return;
+            if (target.dataset.arvanFallback) {
+              target.style.visibility = 'hidden';
+              return;
+            }
+            var src = target.currentSrc || target.src || '';
+            var fallback = target.getAttribute('data-arvan-fallback') || '';
+            if (!fallback) {
+              var match = /^https?:\/\/[^/]*arvanstorage\.ir\/[^/]+\/(.+)$/i.exec(src);
+              if (match) fallback = '/media/arvan/' + match[1].split(/[?#]/)[0];
+            }
+            if (fallback && fallback !== src) {
+              target.dataset.arvanFallback = '1';
+              target.src = fallback;
+              return;
+            }
+            target.style.visibility = 'hidden';
+          },
+          true,
+        );
+      })();
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #fcfcfd;
+        color: #121316;
+      }
+      body {
+        font-family: Vazirmatn, Tahoma, system-ui, sans-serif;
+        line-height: 1.8;
+      }
+      img {
+        max-width: 100%;
+        height: auto;
+      }
+      #root {
+        min-height: 100vh;
+      }
+    </style>
     <title>Sina Zarghami | سینا ضرغامی</title>
     <meta name="description" content="سایت رسمی سینا ضرغامی، عکاس، فیلمبردار، راهنمای سفر و توسعه‌دهنده نرم‌افزار؛ نمونه‌کارها، سفرنامه‌ها و آموزش‌ها." />
     <meta name="author" content="Sina Zarghami" />

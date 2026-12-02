@@ -6,7 +6,11 @@ import {
   json,
   type Env,
 } from './_shared/runtime';
-import { getArvanConfig } from './_shared/arvan';
+import {
+  getArvanConfig,
+  listObjectKeys,
+  presignObject,
+} from './_shared/arvan';
 
 const VERSION = '2026-11-15-transport';
 const KV_PROBE_KEY = 'health:probe';
@@ -99,6 +103,39 @@ async function probeGitHubWrite(
   }
 }
 
+/**
+ * یک آبجکت واقعی را با URL امضاشده HEAD می‌کند. این تست هم تنظیمات کلید را
+ * بررسی می‌کند و هم می‌گوید خواندن مستقیم از مرورگر (بدون پروکسی) جواب می‌دهد یا نه.
+ */
+async function probeArvan(env: Env): Promise<{
+  configured: boolean;
+  readable: boolean | null;
+  status?: number;
+  key?: string;
+  error?: string;
+}> {
+  const config = getArvanConfig(env);
+  if (!config) return { configured: false, readable: null };
+  try {
+    const keys = await listObjectKeys(config, `${config.prefix}/`, 1);
+    if (keys.length === 0) return { configured: true, readable: null };
+    const url = await presignObject(config, 'HEAD', keys[0], {}, 120);
+    const response = await fetch(url, { method: 'HEAD' });
+    return {
+      configured: true,
+      readable: response.ok,
+      status: response.status,
+      key: keys[0],
+    };
+  } catch (error) {
+    return {
+      configured: true,
+      readable: false,
+      error: error instanceof Error ? error.message : 'Arvan probe failed.',
+    };
+  }
+}
+
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   const cf = (request as RequestWithCf).cf;
   const url = new URL(request.url);
@@ -129,8 +166,14 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
         ? { repo, branch, ...(await probeGitHub(env)), ...(await probeGitHubWrite(env)) }
         : { configured: Boolean(env.GITHUB_TOKEN), repo, branch },
       arvan: arvan
-        ? { configured: true, bucket: arvan.bucket, endpoint: arvan.endpoint, prefix: arvan.prefix }
-        : { configured: false },
+        ? {
+            configured: true,
+            bucket: arvan.bucket,
+            endpoint: arvan.endpoint,
+            prefix: arvan.prefix,
+            ...(deep ? await probeArvan(env) : { readable: null }),
+          }
+        : { configured: false, readable: null },
       gemini: Boolean(env.GEMINI_API_KEY),
       telegram: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
     },

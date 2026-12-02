@@ -5,12 +5,15 @@
  * مرورگر با ۴۰۳ روبه‌رو می‌شود. مسیر `/media/arvan/...` همان فایل را با
  * امضای سمت سرور برمی‌گرداند.
  */
-const ARVAN_OBJECT_PATTERN = /^https?:\/\/[^/]*arvanstorage\.ir\/[^/]+\/(.+)$/i;
+const ARVAN_OBJECT_PATTERN =
+  /^https?:\/\/(?:[^/]*\.)?arvanstorage\.ir\/[^/]+\/(.+)$/i;
+const ARVAN_MEDIA_PATH_PATTERN = /^https?:\/\/[^/]+\/(?:[^/]+\/)?(media\/.+)$/i;
 
 export function arvanProxyUrl(url?: string): string {
   if (!url) return '';
   const trimmed = url.trim();
-  const match = ARVAN_OBJECT_PATTERN.exec(trimmed);
+  if (trimmed.startsWith('/media/arvan/')) return trimmed;
+  const match = ARVAN_OBJECT_PATTERN.exec(trimmed) || ARVAN_MEDIA_PATH_PATTERN.exec(trimmed);
   if (!match) return trimmed;
   const key = match[1].split(/[?#]/)[0];
   return key ? `/media/arvan/${key}` : trimmed;

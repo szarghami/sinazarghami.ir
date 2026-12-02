@@ -25,7 +25,16 @@ interface Context {
   env: Env;
 }
 
-type Action = 'single' | 'create' | 'parts' | 'complete' | 'abort' | 'list' | 'acl' | 'acl-scan';
+type Action =
+  | 'single'
+  | 'create'
+  | 'parts'
+  | 'complete'
+  | 'abort'
+  | 'list'
+  | 'acl'
+  | 'acl-scan'
+  | 'list-all';
 
 interface ArvanUploadBody {
   action?: Action;
@@ -59,7 +68,8 @@ function isAction(value: unknown): value is Action {
     value === 'abort' ||
     value === 'list' ||
     value === 'acl' ||
-    value === 'acl-scan'
+    value === 'acl-scan' ||
+    value === 'list-all'
   );
 }
 
@@ -290,6 +300,18 @@ async function handleAclScan(config: ArvanConfig): Promise<Response> {
   return json({ success: true, total: keys.length, fixed, failed: failed.slice(0, 10) });
 }
 
+async function handleListAll(config: ArvanConfig): Promise<Response> {
+  try {
+    const keys = await listObjectKeys(config, `${config.prefix}/`, 500);
+    return json({ success: true, total: keys.length, keys: keys.slice(-50) });
+  } catch (error) {
+    return fail(
+      error instanceof Error ? error.message : 'خواندن فهرست فایل‌های آروان ناموفق بود.',
+      502,
+    );
+  }
+}
+
 async function handleAbort(
   config: ArvanConfig,
   body: ArvanUploadBody,
@@ -352,6 +374,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return handleAcl(config, body);
     case 'acl-scan':
       return handleAclScan(config);
+    case 'list-all':
+      return handleListAll(config);
     default:
       return fail('عملیات نامعتبر است.');
   }
