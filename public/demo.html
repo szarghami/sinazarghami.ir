@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>مقاله‌یار — دموی تعاملی</title>
+<meta name="description" content="دستیار محتوای تخصصی فارسی: رصد اخبار، فیلتر شخصی، نگارش سئوشده و تأیید در تلگرام پیش از انتشار." />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+<!-- اگر این صفحه روی sinazarghami.ir سرو شود، فونت self-hosted خود سایت اولویت می‌گیرد -->
+<link href="/fonts/fonts.css" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f6f7f4; --surface:#fff; --surface-2:#f0f2ec;
+    --ink:#16211c; --ink-soft:#4a5a52; --muted:#7b8a82; --line:#dfe5dc;
+    --brand:#16624a; --brand-2:#0f4a37; --brand-soft:#e4f1eb;
+    --accent:#d97a3f; --danger:#b23b3b; --danger-soft:#fbeaea;
+    --warn:#9a6a12; --warn-soft:#fbf1da; --ok:#1f7a4d; --ok-soft:#e6f4ec;
+    --radius:16px; --shadow:0 10px 30px rgba(22,33,28,.07);
+  }
+  *{box-sizing:border-box}
+  html,body{padding:0;margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Vazirmatn",Tahoma,sans-serif;font-size:15px;line-height:1.8;
+    -webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  button,input,textarea{font-family:inherit;font-size:14px}
+  button{cursor:pointer}
+  .container{width:min(1180px,calc(100% - 40px));margin:0 auto}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .space-between{justify-content:space-between}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border:1px solid transparent;border-radius:12px;padding:10px 18px;font-weight:600;
+    transition:.18s ease;background:var(--brand);color:#fff}
+  .btn:hover{background:var(--brand-2);transform:translateY(-1px)}
+  .btn.secondary{background:var(--surface);color:var(--ink);border-color:var(--line)}
+  .btn.secondary:hover{background:var(--surface-2)}
+  .btn.ghost{background:transparent;color:var(--brand);border-color:var(--brand-soft)}
+  .btn.small{padding:7px 13px;font-size:13px;border-radius:10px}
+  .btn.ok{background:var(--ok)}
+  .btn.danger{background:var(--danger)}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);
+    color:var(--brand-2);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600}
+  .badge.warn{background:var(--warn-soft);color:var(--warn)}
+  .badge.ok{background:var(--ok-soft);color:var(--ok)}
+  .badge.danger{background:var(--danger-soft);color:var(--danger)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow)}
+  .grid{display:grid;gap:18px}
+  .grid.two{grid-template-columns:1.05fr .95fr}
+  .grid.three{grid-template-columns:repeat(3,1fr)}
+  h1,h2,h3{line-height:1.4;margin:0}
+  section{padding:56px 0}
+  .section-title{font-size:30px;letter-spacing:-.4px;margin-bottom:8px}
+  .section-sub{max-width:640px;color:var(--ink-soft);margin:0 0 28px}
+  header.top{border-bottom:1px solid var(--line);background:rgba(246,247,244,.85);
+    position:sticky;top:0;z-index:20;backdrop-filter:blur(10px)}
+  .logo{width:34px;height:34px;border-radius:10px;background:var(--brand);color:#fff;
+    display:grid;place-items:center;font-weight:800}
+  nav.top-nav{display:flex;gap:22px;align-items:center}
+  nav.top-nav a{font-size:13.5px;color:var(--ink-soft)}
+  nav.top-nav a:hover{color:var(--brand)}
+  .hero{padding:64px 0 36px}
+  .hero h1{font-size:44px;line-height:1.35;margin:16px 0 14px;letter-spacing:-.6px}
+  .hero p.lead{font-size:17px;color:var(--ink-soft);max-width:520px;margin:0 0 26px}
+  .checks{display:flex;gap:18px;margin-top:26px;color:var(--muted);font-size:13px}
+  /* phone / telegram card */
+  .phone{background:#0e1621;border-radius:26px;padding:14px;color:#e9eef5;
+    box-shadow:0 24px 60px rgba(14,22,33,.28);max-width:420px;margin:0 auto}
+  .phone .bar{display:flex;align-items:center;gap:10px;padding:6px 8px 12px;
+    border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:12px}
+  .avatar{width:36px;height:36px;border-radius:50%;background:var(--brand);
+    display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px}
+  .bubble{background:#182533;border-radius:14px;padding:14px;font-size:13.5px;line-height:1.9}
+  .bubble .thumb{height:120px;border-radius:10px;margin:10px 0;
+    background:linear-gradient(135deg,#1d3b33,#2b6b52 55%,#d97a3f);
+    display:grid;place-items:center;color:#fff;font-size:12px;opacity:.95}
+  .tg-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .tg-actions .btn{width:100%;padding:9px 10px;font-size:13px}
+  .tg-actions .btn.third{grid-column:1 / -1}
+  /* steps */
+  .step{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .step .num{width:30px;height:30px;border-radius:9px;background:var(--brand-soft);
+    color:var(--brand-2);display:grid;place-items:center;font-weight:800;font-size:13px;margin-bottom:10px}
+  .step h4{margin:0 0 6px;font-size:15px}
+  .step p{margin:0;font-size:13px;color:var(--ink-soft)}
+  /* demo wizard */
+  .demo-shell{background:var(--surface);border:1px solid var(--line);border-radius:20px;
+    box-shadow:var(--shadow);overflow:hidden}
+  .demo-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 18px;border-bottom:1px solid var(--line);background:var(--surface-2);flex-wrap:wrap}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--surface);border-radius:999px;
+    padding:6px 14px;font-size:13px;color:var(--ink-soft);font-weight:600}
+  .tab.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .tab.done{border-color:var(--brand-soft);color:var(--brand-2);background:var(--brand-soft)}
+  .demo-body{padding:22px}
+  .pane{display:none;animation:fade .25s ease}
+  .pane.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .news-item{display:flex;gap:12px;padding:14px;border:1px solid var(--line);
+    border-radius:12px;margin-bottom:10px;align-items:flex-start;background:var(--surface)}
+  .news-item .score{flex:0 0 auto;width:46px;height:46px;border-radius:11px;background:var(--brand-soft);
+    color:var(--brand-2);display:grid;place-items:center;font-weight:800;font-size:14px}
+  .news-item h5{margin:0 0 4px;font-size:14.5px}
+  .news-item p{margin:0;font-size:12.5px;color:var(--muted)}
+  .news-item .tag{font-size:11px;background:var(--surface-2);border-radius:6px;padding:2px 8px;color:var(--ink-soft)}
+  .article-preview{max-width:760px}
+  .article-preview h2{font-size:24px;margin-bottom:10px}
+  .article-preview .meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .article-preview h3{font-size:17px;margin:20px 0 8px;color:var(--brand-2)}
+  .article-preview p{color:var(--ink-soft);font-size:14px;margin:0 0 12px}
+  .article-preview .faq{background:var(--surface-2);border-radius:12px;padding:14px;margin-top:14px}
+  .article-preview .faq h4{margin:0 0 8px;font-size:14px}
+  .article-preview .faq p{margin:0 0 8px;font-size:13px}
+  .seo-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .seo-chips span{font-size:11.5px;background:var(--brand-soft);color:var(--brand-2);
+    border-radius:999px;padding:3px 10px}
+  .result{display:none;margin-top:16px;border-radius:12px;padding:16px;font-size:14px}
+  .result.show{display:block;animation:fade .25s ease}
+  .result.ok{background:var(--ok-soft);border:1px solid #bfe3ce;color:#155c39}
+  .result.learn{background:var(--brand-soft);border:1px solid #c4e0d4;color:var(--brand-2)}
+  .result .rule{background:#fff;border:1px dashed #b9d7c9;border-radius:10px;
+    padding:10px 12px;margin-top:10px;font-size:13px;color:var(--ink)}
+  textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;
+    resize:vertical;min-height:88px;background:var(--surface);color:var(--ink);outline:none}
+  textarea:focus{border-color:var(--brand)}
+  .field-label{font-size:13px;font-weight:600;margin:14px 0 6px;display:block}
+  .demo-foot{display:flex;justify-content:space-between;gap:10px;padding:14px 22px;
+    border-top:1px solid var(--line);background:var(--surface-2);flex-wrap:wrap}
+  /* features */
+  .feature{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .feature .ico{width:38px;height:38px;border-radius:11px;background:var(--brand-soft);
+    display:grid;place-items:center;font-size:18px;margin-bottom:10px}
+  .feature h4{margin:0 0 6px;font-size:15px}
+  .feature p{margin:0;font-size:13px;color:var(--ink-soft)}
+  /* trend */
+  .trend-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:130px;margin-top:16px}
+  .bars .bar{flex:1;background:linear-gradient(180deg,#2b6b52,#16624a);border-radius:8px 8px 3px 3px;
+    position:relative;transition:height .5s ease}
+  .bars .bar span{position:absolute;top:-22px;left:0;right:0;text-align:center;font-size:11px;color:var(--muted)}
+  .bars .bar.hot{background:linear-gradient(180deg,#e08a4f,#d97a3f)}
+  /* pricing */
+  .plan{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column}
+  .plan.featured{border-color:var(--brand);box-shadow:0 14px 34px rgba(22,98,74,.14);position:relative}
+  .plan .price{font-size:22px;font-weight:800;margin:6px 0 2px}
+  .plan ul{list-style:none;padding:0;margin:16px 0 0;font-size:13.5px;color:var(--ink-soft)}
+  .plan ul li{padding:5px 0;border-bottom:1px dashed var(--line)}
+  .plan ul li:last-child{border-bottom:0}
+  footer{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:13px}
+  .note-strip{background:var(--warn-soft);border:1px solid #efdcb2;color:var(--warn);
+    border-radius:12px;padding:10px 14px;font-size:12.5px;margin-top:14px}
+  @media(max-width:900px){
+    .grid.two,.grid.three{grid-template-columns:1fr}
+    .hero h1{font-size:32px}
+    nav.top-nav{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="container row space-between" style="height:68px">
+    <div class="row" style="gap:10px">
+      <div class="logo">م</div>
+      <strong style="font-size:18px">مقاله‌یار</strong>
+      <span class="badge" style="margin-inline-start:6px">دمو</span>
+    </div>
+    <nav class="top-nav">
+      <a href="#how">چطور کار می‌کند</a>
+      <a href="#demo">دموی تعاملی</a>
+      <a href="#features">امکانات</a>
+      <a href="#pricing">قیمت</a>
+      <a href="#demo" class="btn small">امتحان کن</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero container">
+  <div class="grid two" style="align-items:center">
+    <div>
+      <span class="badge">دستیار محتوای تخصصی فارسی</span>
+      <h1>هر روز یک مقاله سئوشده،<br />با لحن خودتان.</h1>
+      <p class="lead">
+        اخبار روز را رصد می‌کنیم، با پروفایل کسب‌وکار شما فیلتر می‌کنیم، مقاله می‌نویسیم
+        و بعد از تأیید شما در تلگرام، روی وردپرس منتشر می‌کنیم.
+      </p>
+      <div class="row">
+        <a href="#demo" class="btn">دموی تعاملی را ببینید</a>
+        <a href="#how" class="btn secondary">چطور کار می‌کند</a>
+      </div>
+      <div class="checks">
+        <span>✓ بدون نیاز به کارت بانکی</span>
+        <span>✓ راه‌اندازی در چند دقیقه</span>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="bar">
+        <div class="avatar">م</div>
+        <div>
+          <div style="font-weight:700;font-size:14px">مقاله‌یار</div>
+          <div style="font-size:11px;color:#8aa0b5">ربات · آنلاین</div>
+        </div>
+      </div>
+      <div class="bubble">
+        <div style="font-size:12px;color:#8aa0b5;margin-bottom:6px">مقاله امروز کاشان‌تک</div>
+        <strong style="font-size:14px">رشد استارتاپ‌های فناوری در کاشان و اصفهان</strong>
+        <div class="thumb">🖼 تصویر خبر</div>
+        <div style="font-size:12.5px;color:#c6d3e0">
+          گزارش‌های تازه از افزایش سرمایه‌گذاری و رشد شرکت‌های دانش‌بنیان در استان اصفهان…
+        </div>
+        <div class="tg-actions">
+          <button class="btn ok" onclick="jumpToDemo('approve')">✅ تأیید و انتشار</button>
+          <button class="btn secondary" onclick="jumpToDemo('reject')">❌ رد با دلیل</button>
+          <button class="btn ghost third" onclick="jumpToDemo('reject')">🕒 زمان‌بندی</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="container">
+  <h2 class="section-title">چطور کار می‌کند؟</h2>
+  <p class="section-sub">چهار گام ساده از خبر خام تا مقاله منتشرشده — با کنترل کامل شما در انتها.</p>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+    <div class="step"><div class="num">۱</div><h4>رصد اخبار</h4><p>هر روز از خبرگزاری‌ها، گوگل نیوز، یوتیوب و منابع محلی شهر شما خبر جمع می‌کنیم.</p></div>
+    <div class="step"><div class="num">۲</div><h4>فیلتر شخصی</h4><p>فقط خبرهایی می‌مانند که به حوزه، مخاطب و منطقه شما مربوط‌اند؛ موضوعات ممنوعه حذف می‌شوند.</p></div>
+    <div class="step"><div class="num">۳</div><h4>نگارش تخصصی</h4><p>مقاله با لحن برند شما، ساختار سئو، پرسش‌های متداول و شمای Article نوشته می‌شود.</p></div>
+    <div class="step"><div class="num">۴</div><h4>تأیید در تلگرام</h4><p>کارت مقاله را در تلگرام می‌بینید؛ تأیید، زمان‌بندی یا رد با دلیل. دلیل رد به قاعده یادگیری تبدیل می‌شود.</p></div>
+  </div>
+</section>
+
+<section id="demo" class="container">
+  <h2 class="section-title">دموی تعاملی</h2>
+  <p class="section-sub">این یک شبیه‌سازی از جریان واقعی محصول است. روی دکمه‌ها بزنید و مسیر را تا انتشار دنبال کنید.</p>
+
+  <div class="demo-shell">
+    <div class="demo-head">
+      <div class="tabs">
+        <button class="tab active" data-tab="news" onclick="goTab('news')">۱ · اخبار فیلترشده</button>
+        <button class="tab" data-tab="article" onclick="goTab('article')">۲ · پیش‌نمایش مقاله</button>
+        <button class="tab" data-tab="approve" onclick="goTab('approve')">۳ · تأیید تلگرام</button>
+      </div>
+      <span class="small muted">فضای کار: کاشان‌تک · اصفهان</span>
+    </div>
+
+    <div class="demo-body">
+      <!-- pane 1 -->
+      <div class="pane active" id="pane-news">
+        <div class="row space-between" style="margin-bottom:12px">
+          <strong>۳ خبر از میان ۱۴۲ خبر امروز، بعد از فیلتر شما</strong>
+          <span class="badge ok">فیلتر شخصی فعال</span>
+        </div>
+        <div class="news-item">
+          <div class="score">۹۲</div>
+          <div style="flex:1">
+            <h5>افزایش سرمایه‌گذاری در استارتاپ‌های دانش‌بنیان اصفهان</h5>
+            <p>مرتبط با حوزه · منطقه اصفهان · در حال رشد در جست‌وجو</p>
+          </div>
+          <span class="tag">فناوری</span>
+        </div>
+        <div class="news-item">
+          <div class="score">۸۵</div>
+          <div style="flex:1">
+            <h5>راه‌اندازی مرکز نوآوری جدید در کاشان</h5>
+            <p>منطقه کاشان · تازگی بالا · پتانسیل ترند</p>
+          </div>
+          <span class="tag">محلی</span>
+        </div>
+        <div class="news-item">
+          <div class="score">۷۸</div>
+          <div style="flex:1">
+            <h5>رشد صادرات محصولات فناورانه استان</h5>
+            <p>مرتبط با مخاطب B2B · داده قابل استناد</p>
+          </div>
+          <span class="tag">اقتصاد</span>
+        </div>
+        <div class="note-strip">موضوعات ممنوعه برند شما و اخبار بی‌ربط، پیش از این مرحله حذف شده‌اند.</div>
+      </div>
+
+      <!-- pane 2 -->
+      <div class="pane" id="pane-article">
+        <div class="article-preview">
+          <div class="meta">
+            <span class="badge">لحن: تحلیلی و خوش‌بین</span>
+            <span class="badge">سطح: استاندارد</span>
+            <span class="badge ok">سئو: آماده</span>
+          </div>
+          <h2>رشد استارتاپ‌های فناوری در کاشان و اصفهان؛ فرصتی که نباید از دست برود</h2>
+          <p>
+            گزارش‌های تازه نشان می‌دهد سرمایه‌گذاری در شرکت‌های دانش‌بنیان استان اصفهان
+            روندی صعودی گرفته است. برای فعالان حوزه فناوری کاشان، این یعنی فرصت‌های تازه
+            در جذب سرمایه، همکاری با دانشگاه و ورود به بازارهای جدید.
+          </p>
+          <h3>چرا این خبر برای شما مهم است؟</h3>
+          <p>
+            وقتی اکوسیستم محلی رشد می‌کند، دسترسی به نیروی متخصص، زیرساخت و شبکه مشتریان
+            آسان‌تر می‌شود. کسب‌وکارهای کوچک هم می‌توانند از این موج بهره ببرند.
+          </p>
+          <h3>چه اقدامی پیشنهاد می‌شود؟</h3>
+          <p>
+            پیشنهاد می‌کنیم پیش از رقبا، موضع خود را در این موضوع تثبیت کنید: یک مقاله
+            مرجع بنویسید، داده‌های محلی را استناد کنید و پرسش‌های متداول مخاطب را پاسخ دهید.
+          </p>
+          <div class="faq">
+            <h4>پرسش‌های متداول</h4>
+            <p><strong>آیا این رشد پایدار است؟</strong> شواهد اولیه مثبت است، اما به رصد ماهانه نیاز دارد.</p>
+            <p><strong>کسب‌وکار کوچک چه بهره‌ای می‌برد؟</strong> دسترسی بهتر به شبکه و فرصت‌های همکاری.</p>
+          </div>
+          <div class="seo-chips">
+            <span>عنوان سئوشده</span><span>متا دیسکریپشن</span><span>H2/H3 ساختارمند</span>
+            <span>FAQ Schema</span><span>Article Schema</span><span>کلمات کلیدی محلی</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- pane 3 -->
+      <div class="pane" id="pane-approve">
+        <div class="grid two" style="align-items:start">
+          <div class="phone" style="margin:0">
+            <div class="bar">
+              <div class="avatar">م</div>
+              <div>
+                <div style="font-weight:700;font-size:14px">مقاله‌یار</div>
+                <div style="font-size:11px;color:#8aa0b5">کارت تأیید امروز</div>
+              </div>
+            </div>
+            <div class="bubble">
+              <div style="font-size:12px;color:#8aa0b5;margin-bottom:6px">کاشان‌تک · ۲۳ آبان</div>
+              <strong style="font-size:14px">رشد استارتاپ‌های فناوری در کاشان و اصفهان</strong>
+              <div class="thumb">🖼 تصویر خبر</div>
+              <div style="font-size:12.5px;color:#c6d3e0">آیا این مقاله تأیید می‌شود؟</div>
+              <div class="tg-actions">
+                <button class="btn ok" onclick="doApprove()">✅ تأیید و انتشار</button>
+                <button class="btn secondary" onclick="showReject()">❌ رد با دلیل</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div id="approve-result" class="result ok">
+              <strong>✅ منتشر شد!</strong>
+              <div style="margin-top:6px;font-size:13px">مقاله روی وردپرس شما منتشر شد و لینک آن برایتان ارسال شد.</div>
+              <div class="rule" id="published-link">https://example.com/2026/11/23/kashan-tech-growth/</div>
+            </div>
+
+            <div id="reject-box" style="display:none">
+              <label class="field-label" for="reason">دلیل رد را بنویسید (اختیاری اما مفید):</label>
+              <textarea id="reason" placeholder="مثلاً: لحن خیلی رسمی است؛ دوست دارم صمیمی‌تر باشد. یا: به آمار منابع محلی بیشتر اشاره کن."></textarea>
+              <div class="row" style="margin-top:10px">
+                <button class="btn danger" onclick="doReject()">ثبت رد و یادگیری</button>
+                <button class="btn secondary" onclick="hideReject()">انصراف</button>
+              </div>
+            </div>
+
+            <div id="learn-result" class="result learn">
+              <strong>🧠 قاعده یادگیری ساخته شد</strong>
+              <div style="margin-top:6px;font-size:13px">از این به بعد لحن مقاله‌ها با سلیقه شما هماهنگ‌تر می‌شود. این قاعده در پنل قابل ویرایش و خاموش/روشن است.</div>
+              <div class="rule" id="learned-rule"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-foot">
+      <button class="btn secondary small" onclick="prevTab()">مرحله قبل</button>
+      <span class="small muted" id="demo-hint">آماده‌اید؟ به مرحله بعد بروید.</span>
+      <button class="btn small" onclick="nextTab()">مرحله بعد</button>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="container">
+  <h2 class="section-title">امکانات کلیدی</h2>
+  <p class="section-sub">هر چیزی که برای تولید مستمر محتوای تخصصی و سئوشده لازم دارید.</p>
+  <div class="grid three">
+    <div class="feature"><div class="ico">🧠</div><h4>حافظه سلیقه</h4><p>هر بازخورد شما به قاعده‌ای قابل بازبینی تبدیل می‌شود تا لحن هوش مصنوعی به سلیقه شما نزدیک‌تر شود.</p></div>
+    <div class="feature"><div class="ico">📍</div><h4>سیگنال منطقه</h4><p>اگر در کاشان هستید، اخبار کاشان و اصفهان وزن بیشتری می‌گیرند.</p></div>
+    <div class="feature"><div class="ico">📈</div><h4>موج‌سواری ترند</h4><p>تکرار موضوعات در آرشیو خودمان را می‌سنجیم و خبرهای در حال اوج را زودتر پیدا می‌کنیم.</p></div>
+    <div class="feature"><div class="ico">🚀</div><h4>انتشار خودکار</h4><p>با Application Password به وردپرس وصل می‌شود و بعد از تأیید، مقاله را منتشر می‌کند.</p></div>
+    <div class="feature"><div class="ico">💸</div><h4>کنترل هزینه</h4><p>سقف مصرف ماهانه برای هر برند و مدل ارزان برای فیلتر، مدل قوی برای نگارش.</p></div>
+    <div class="feature"><div class="ico">👥</div><h4>چند کاربر</h4><p>مالک، ویرایشگر و تأییدکننده؛ دسترسی‌ها و انتشار تحت کنترل است.</p></div>
+  </div>
+</section>
+
+<section class="container">
+  <div class="grid two" style="align-items:center">
+    <div>
+      <span class="badge warn">موج‌سواری روی ترند</span>
+      <h2 class="section-title" style="margin-top:12px">قبل از اوج گرفتن، سوار موج شوید</h2>
+      <p class="section-sub" style="margin-bottom:0">
+        هر روز موضوعات را در آرشیو خودمان می‌سنجیم. اگر کلمه یا موضوعی چند روز پیاپی
+        در حال رشد باشد، به شما پیشنهاد می‌دهیم زودتر مقاله مرجع بنویسید تا در نتایج
+        جست‌وجو پیش‌دست باشید.
+      </p>
+    </div>
+    <div class="trend-card">
+      <div class="row space-between">
+        <strong class="small">رشد جست‌وجوی «مرکز نوآوری کاشان»</strong>
+        <span class="badge danger">در حال اوج</span>
+      </div>
+      <div class="bars" id="trend-bars">
+        <div class="bar" style="height:24%"><span>شنبه</span></div>
+        <div class="bar" style="height:38%"><span>یکشنبه</span></div>
+        <div class="bar" style="height:52%"><span>دوشنبه</span></div>
+        <div class="bar" style="height:70%"><span>سه‌شنبه</span></div>
+        <div class="bar hot" style="height:96%"><span>امروز</span></div>
+      </div>
+      <div class="note-strip">پیشنهاد: امروز یک مقاله مرجع درباره این موضوع منتشر کنید.</div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing" class="container">
+  <h2 class="section-title">قیمت‌گذاری</h2>
+  <p class="section-sub">با پلن رایگان شروع کنید؛ هر وقت آماده بودید ارتقا دهید.</p>
+  <div class="grid three">
+    <div class="plan">
+      <strong>شروع</strong>
+      <div class="price">رایگان</div>
+      <span class="small muted">برای تست و آشنایی</span>
+      <ul><li>۱ مقاله در روز</li><li>۱ سایت وردپرس</li><li>۲ کاربر</li><li>حافظه بازخورد پایه</li></ul>
+      <a href="#demo" class="btn secondary" style="margin-top:18px">شروع رایگان</a>
+    </div>
+    <div class="plan featured">
+      <span class="badge" style="align-self:flex-start">پیشنهاد ما</span>
+      <strong style="margin-top:8px">حرفه‌ای</strong>
+      <div class="price">۱٬۹ میلیون تومان / ماه</div>
+      <span class="small muted">مناسب کسب‌وکارهای فعال</span>
+      <ul><li>۳ مقاله در روز</li><li>۳ سایت</li><li>۵ کاربر</li><li>ترند و تحلیل منطقه</li><li>پشتیبانی اولویت‌دار</li></ul>
+      <a href="#demo" class="btn" style="margin-top:18px">انتخاب پلن</a>
+    </div>
+    <div class="plan">
+      <strong>سازمانی</strong>
+      <div class="price">تماس بگیرید</div>
+      <span class="small muted">برای آژانس‌ها و رسانه‌ها</span>
+      <ul><li>مقاله نامحدود منطقی</li><li>سایت نامحدود</li><li>کاربر نامحدود</li><li>پنل اختصاصی و SLA</li></ul>
+      <a href="#demo" class="btn secondary" style="margin-top:18px">تماس</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container row space-between">
+    <div class="row" style="gap:10px"><div class="logo" style="width:28px;height:28px;font-size:13px">م</div><span>مقاله‌یار — دموی تعاملی</span></div>
+    <span>این صفحه یک نمونه نمایشی است و به سرویس واقعی متصل نیست.</span>
+  </div>
+</footer>
+
+<script>
+  var order = ["news","article","approve"];
+  var current = "news";
+
+  function goTab(name){
+    current = name;
+    order.forEach(function(t){
+      var pane = document.getElementById("pane-"+t);
+      if(pane) pane.classList.toggle("active", t===name);
+    });
+    document.querySelectorAll(".tab").forEach(function(btn){
+      var t = btn.getAttribute("data-tab");
+      btn.classList.toggle("active", t===name);
+      btn.classList.toggle("done", order.indexOf(t) < order.indexOf(name));
+    });
+    var hints = {
+      news:"۳ خبر مرتبط پیدا شد. به پیش‌نمایش مقاله بروید.",
+      article:"مقاله با لحن برند شما آماده است. به تأیید بروید.",
+      approve:"کارت تأیید را ببینید و تصمیم بگیرید."
+    };
+    document.getElementById("demo-hint").textContent = hints[name] || "";
+    var el = document.getElementById("demo");
+    if(el && name !== "news") el.scrollIntoView({behavior:"smooth", block:"start"});
+  }
+  function nextTab(){
+    var i = order.indexOf(current);
+    if(i < order.length-1) goTab(order[i+1]);
+  }
+  function prevTab(){
+    var i = order.indexOf(current);
+    if(i > 0) goTab(order[i-1]);
+  }
+  function jumpToDemo(action){
+    goTab("approve");
+    if(action==="reject") showReject();
+  }
+  function doApprove(){
+    document.getElementById("reject-box").style.display = "none";
+    document.getElementById("learn-result").classList.remove("show");
+    var r = document.getElementById("approve-result");
+    r.classList.add("show");
+    document.getElementById("demo-hint").textContent = "✅ مقاله منتشر شد و لینک برای شما ارسال شد.";
+  }
+  function showReject(){
+    document.getElementById("reject-box").style.display = "block";
+    document.getElementById("approve-result").classList.remove("show");
+    document.getElementById("reason").focus();
+  }
+  function hideReject(){
+    document.getElementById("reject-box").style.display = "none";
+  }
+  function doReject(){
+    var reason = (document.getElementById("reason").value || "").trim();
+    var rule;
+    if(!reason){
+      rule = "قاعده جدید: بازخورد بدون متن ثبت شد؛ در نگارش بعدی تنوع لحن آزمایش شود.";
+    } else if(reason.indexOf("رسمی") > -1 || reason.indexOf("صمیمی") > -1){
+      rule = "قاعده جدید: لحن مقاله صمیمی‌تر و محاوره‌ای‌تر باشد؛ از جملات کوتاه و مثال ملموس استفاده شود.";
+    } else if(reason.indexOf("آمار") > -1 || reason.indexOf("منبع") > -1){
+      rule = "قاعده جدید: در هر مقاله حداقل دو آمار یا منبع محلی معتبر استناد شود.";
+    } else {
+      rule = "قاعده جدید (بر اساس بازخورد شما): «" + reason + "» — در نگارش‌های بعدی اعمال می‌شود.";
+    }
+    document.getElementById("learned-rule").textContent = rule;
+    document.getElementById("reject-box").style.display = "none";
+    document.getElementById("learn-result").classList.add("show");
+    document.getElementById("demo-hint").textContent = "🧠 بازخورد شما به قاعده یادگیری تبدیل شد.";
+  }
+
+  // animate trend bars on load
+  window.addEventListener("load", function(){
+    var bars = document.querySelectorAll("#trend-bars .bar");
+    var heights = [];
+    bars.forEach(function(b){ heights.push(b.style.height); b.style.height = "0%"; });
+    setTimeout(function(){
+      bars.forEach(function(b,i){ b.style.height = heights[i]; });
+    }, 300);
+  });
+</script>
+</body>
+</html>
