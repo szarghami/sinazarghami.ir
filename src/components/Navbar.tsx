@@ -77,7 +77,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-md border-b border-stone-200/80 transition-colors">
+    <header className="site-navbar sticky top-0 z-40 w-full bg-white/90 backdrop-blur-md border-b border-stone-200/80 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-6">
         {/* Zone 1: Brand Wordmark (Single Text Element) */}
         <a
@@ -143,6 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onToggleLanguage}
             title={isFa ? 'Switch to English' : 'تغییر به فارسی'}
+            aria-label={isFa ? 'Switch language to English' : 'تغییر زبان به فارسی'}
             className="flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-stone-700 bg-stone-100 hover:bg-stone-200/80 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Globe className="w-3.5 h-3.5 text-stone-500" />
@@ -154,7 +155,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onOpenAdmin}
             title={isFa ? 'ورود به پنل اختصاصی سینا ضرغامی' : 'Creator Studio (Admin)'}
             className="p-2 text-stone-400 hover:text-stone-800 hover:bg-stone-100 rounded-lg transition-colors shrink-0 cursor-pointer"
-            aria-label="Admin Portal"
+            aria-label={isFa ? 'ورود به پنل مدیریت' : 'Admin Portal'}
           >
             <Lock className="w-4 h-4" />
           </button>
@@ -163,7 +164,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="xl:hidden p-2 text-stone-700 hover:bg-stone-100 rounded-lg cursor-pointer"
-            aria-label="Toggle Menu"
+            aria-label={isFa ? (mobileMenuOpen ? 'بستن منو' : 'باز کردن منو') : (mobileMenuOpen ? 'Close menu' : 'Open menu')}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -172,7 +175,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="xl:hidden bg-white border-b border-stone-200 px-6 py-5 shadow-lg space-y-4 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div id="mobile-navigation" className="xl:hidden bg-white border-b border-stone-200 px-6 py-5 shadow-lg space-y-4 animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex flex-col space-y-2">
             {menuItems.map((item) => {
               const active = isActive(item.path);

@@ -269,6 +269,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FCFCFD] text-[#121316]">
+      <a className="skip-link" href="#main-content">
+        {language === 'fa' ? 'رفتن به محتوای اصلی' : 'Skip to main content'}
+      </a>
       {/* 3-Zone Clean Header با منوی داینامیک */}
       <Navbar
         currentPath={currentPath}
@@ -281,7 +284,7 @@ export default function App() {
       />
 
       {/* Main Experience Router */}
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <Suspense
           fallback={
             <div className="py-24 text-center text-sm text-stone-500">

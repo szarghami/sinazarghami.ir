@@ -72,10 +72,15 @@ export const HomeCategoryCards: React.FC<HomeCategoryCardsProps> = ({
             const subtitle = isFa ? card.subtitleFa : card.subtitleEn;
 
             return (
-              <div
+              <a
                 key={card.id}
-                onClick={() => onNavigate(card.targetPath)}
-                className="group relative flex-none w-[280px] sm:w-[320px] md:w-[350px] aspect-4/5 rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer snap-start flex flex-col justify-between p-6"
+                href={card.targetPath}
+                onClick={(event) => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  onNavigate(card.targetPath);
+                }}
+                className="home-category-card group relative flex-none w-[280px] sm:w-[320px] md:w-[350px] aspect-4/5 rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer snap-start flex flex-col justify-between p-6"
               >
                 {/* Background Image with Hover Zoom */}
                 {card.coverUrl ? (
@@ -118,7 +123,7 @@ export const HomeCategoryCards: React.FC<HomeCategoryCardsProps> = ({
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </div>
                 </div>
-              </div>
+              </a>
             );
           })}
         </div>

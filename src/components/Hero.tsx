@@ -93,7 +93,7 @@ export const Hero: React.FC<HeroProps> = ({
   ];
 
   return (
-    <section className="relative pt-12 pb-16 md:pt-20 md:pb-24 border-b border-stone-200/70 overflow-hidden bg-white">
+    <section className="home-hero relative pt-12 pb-16 md:pt-20 md:pb-24 border-b border-stone-200/70 overflow-hidden bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* چیدمان دو ستونه هیرو (متن در یک ستون و عکس شاخص در ستون دیگر) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center min-h-[calc(100svh-5rem)]">
@@ -203,7 +203,7 @@ export const Hero: React.FC<HeroProps> = ({
 
           {/* ستون قاب تصویر شاخص */}
           <div className="order-first lg:order-last lg:col-span-7 relative flex flex-col justify-center">
-            <div className="relative group h-[58svh] min-h-[420px] max-h-[760px] rounded-2xl overflow-hidden bg-stone-950 border border-stone-200/80 shadow-xl">
+            <div className="home-hero__image relative group h-[58svh] min-h-[420px] max-h-[760px] rounded-2xl overflow-hidden bg-stone-950 border border-stone-200/80 shadow-xl">
               <div className="absolute inset-0 bg-gradient-to-br from-stone-900 via-stone-800 to-stone-950 flex flex-col items-center justify-center p-6 text-center text-stone-300">
                 <Camera className="w-12 h-12 text-amber-500/70 mb-3" />
                 <span className="text-sm font-semibold">{isFa ? 'اثری برای این بخش انتخاب نشده است' : 'No featured items in this section'}</span>

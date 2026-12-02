@@ -14,7 +14,7 @@ export const SoftwareShowcase: React.FC<SoftwareShowcaseProps> = ({
   const isFa = language === 'fa';
 
   return (
-    <section id="software" className="py-20 bg-stone-50/60 border-b border-stone-200/70">
+    <section id="software" className="home-software py-20 bg-stone-50/60 border-b border-stone-200/70">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="max-w-3xl mb-14 space-y-3">
