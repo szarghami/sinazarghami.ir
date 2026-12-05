@@ -336,6 +336,19 @@ async function uploadMultipart(
         etag = await putWithRetry(url, blob, options.mimeType, onLoaded, true);
       }
 
+      // Some S3-compatible CORS configurations accept the PUT but hide the
+      // ETag response header from the browser. Read the completed part list
+      // through our same-origin API before treating that upload as failed.
+      if (!etag) {
+        for (let attempt = 0; attempt < 3 && !etag; attempt += 1) {
+          if (attempt > 0) await sleep(300 * attempt);
+          const listed = await callApi<{
+            parts: { partNumber: number; etag: string; size: number }[];
+          }>({ action: 'list', key: state.key, uploadId: state.uploadId });
+          etag = listed.parts.find((part) => part.partNumber === partNumber)?.etag || null;
+        }
+      }
+
       if (!etag) {
         throw new Error(
           'آروان ETag را برنگرداند. در CORS باکت باید ExposeHeader = ETag تنظیم شود.',
