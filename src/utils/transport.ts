@@ -29,6 +29,8 @@ const MAX_CHUNK = 12 * 1024;
  * تایم‌اوت می‌شوند؛ URL چهار کیلوبایتی همیشه سالم بود. POST چنین محدودیتی ندارد.
  */
 const GET_CHUNK_MAX = 4 * 1024;
+const CONTENT_CHUNK_SIZE = 2 * 1024;
+const FAST_PUBLISH_MAX_BYTES = 2 * 1024;
 const REQUEST_TIMEOUT_MS = 12_000;
 const CHUNK_TIMEOUT_MS = 8_000;
 const COMPLETE_TIMEOUT_MS = 90_000;
@@ -383,7 +385,9 @@ export async function sendChunked(
   options: ChunkedUploadOptions,
 ): Promise<ChunkedUploadResult> {
   const preferred = getTransportMode();
-  let chunkSize = chunkSizeFor(preferred);
+  let chunkSize = options.kind === 'content'
+    ? CONTENT_CHUNK_SIZE
+    : chunkSizeFor(preferred);
   const modes: TransportMode[] = [preferred, ...MODE_ORDER.filter((mode) => mode !== preferred)];
   let lastError = 'اتصال به سرور قطع شد.';
   let networkFailures = 0;
@@ -530,7 +534,7 @@ async function gzipJson(value: unknown): Promise<Uint8Array | null> {
  */
 export async function publishSiteContent(content: unknown): Promise<ChunkedUploadResult> {
   const compressed = await gzipJson(content);
-  if (compressed && compressed.byteLength <= 40 * 1024) {
+  if (compressed && compressed.byteLength <= FAST_PUBLISH_MAX_BYTES) {
     let lastError = 'انتشار محتوا ناموفق بود.';
     let shouldFallback = false;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -578,8 +582,16 @@ export async function publishSiteContent(content: unknown): Promise<ChunkedUploa
           break;
         }
         lastError = data.error || `انتشار محتوا ناموفق بود (${response.status}).`;
+        if (response.status === 413 || response.status >= 500) {
+          shouldFallback = true;
+          break;
+        }
       } catch (error) {
         lastError = error instanceof Error ? error.message : lastError;
+        // شبکه‌های ناپایدار ممکن است درخواست مستقیم را بی‌صدا قطع کنند؛
+        // محتوای کوچک را از مسیر تکه‌ای پایدارتر دوباره منتشر می‌کنیم.
+        shouldFallback = true;
+        break;
       }
       if (attempt === 0) await sleep(600);
     }

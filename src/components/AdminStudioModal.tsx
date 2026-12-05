@@ -1634,7 +1634,7 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
     const finalId = catId.trim() || `comm-${Date.now()}`;
     const currentList = content.commercialCategories || [];
 
-    if (editingCatId) {
+    if (editingCatId && editingCatId !== 'new') {
       const updated = currentList.map((c) => {
         if (c.id === editingCatId) {
           return {
