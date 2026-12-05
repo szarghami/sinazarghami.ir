@@ -70,7 +70,7 @@ export async function smartUploadImage(
 }
 
 export function getReliableImageUrl(url?: string): string {
-  return url || '';
+  return arvanProxyUrl(url);
 }
 
 /** آدرس فالبک هم‌دامنه برای تصاویر آروان که مستقیم باز نمی‌شوند. */

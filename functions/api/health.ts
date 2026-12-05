@@ -104,8 +104,8 @@ async function probeGitHubWrite(
 }
 
 /**
- * یک آبجکت واقعی را با URL امضاشده HEAD می‌کند. این تست هم تنظیمات کلید را
- * بررسی می‌کند و هم می‌گوید خواندن مستقیم از مرورگر (بدون پروکسی) جواب می‌دهد یا نه.
+ * خواندن واقعی آبجکت را با یک GET تک‌بایتی بررسی می‌کند. بعضی S3-compatibleها
+ * درخواست HEAD امضاشده را رد می‌کنند، در حالی که GET امضاشده و Range درست کار می‌کند.
  */
 async function probeArvan(env: Env): Promise<{
   configured: boolean;
@@ -119,8 +119,9 @@ async function probeArvan(env: Env): Promise<{
   try {
     const keys = await listObjectKeys(config, `${config.prefix}/`, 1);
     if (keys.length === 0) return { configured: true, readable: null };
-    const url = await presignObject(config, 'HEAD', keys[0], {}, 120);
-    const response = await fetch(url, { method: 'HEAD' });
+    const url = await presignObject(config, 'GET', keys[0], {}, 120);
+    const response = await fetch(url, { headers: { Range: 'bytes=0-0' } });
+    await response.body?.cancel();
     return {
       configured: true,
       readable: response.ok,
