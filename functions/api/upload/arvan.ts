@@ -357,27 +357,37 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (!body) return fail('بدنه‌ی درخواست معتبر نیست.');
   if (!isAction(body.action)) return fail('عملیات نامعتبر است.');
 
-  switch (body.action) {
-    case 'single':
-      return handleSingle(config, body);
-    case 'create':
-      return handleCreate(config, body);
-    case 'parts':
-      return handleParts(config, body);
-    case 'complete':
-      return handleComplete(config, body);
-    case 'abort':
-      return handleAbort(config, body);
-    case 'list':
-      return handleList(config, body);
-    case 'acl':
-      return handleAcl(config, body);
-    case 'acl-scan':
-      return handleAclScan(config);
-    case 'list-all':
-      return handleListAll(config);
-    default:
-      return fail('عملیات نامعتبر است.');
+  try {
+    switch (body.action) {
+      case 'single':
+        return handleSingle(config, body);
+      case 'create':
+        return handleCreate(config, body);
+      case 'parts':
+        return handleParts(config, body);
+      case 'complete':
+        return handleComplete(config, body);
+      case 'abort':
+        return handleAbort(config, body);
+      case 'list':
+        return handleList(config, body);
+      case 'acl':
+        return handleAcl(config, body);
+      case 'acl-scan':
+        return handleAclScan(config);
+      case 'list-all':
+        return handleListAll(config);
+      default:
+        return fail('عملیات نامعتبر است.');
+    }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Unknown server error.';
+    const safeDetail = detail.replace(/https?:\/\/[^\s"'<>]+/gi, '[url]').slice(0, 240);
+    console.error('Arvan upload handler failed.', {
+      action: body.action,
+      error: safeDetail,
+    });
+    return fail(`Arvan upload failed during ${body.action}: ${safeDetail}`, 502);
   }
 }
 
