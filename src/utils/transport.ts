@@ -32,9 +32,14 @@ const GET_CHUNK_MAX = 4 * 1024;
 const CONTENT_CHUNK_SIZE = 2 * 1024;
 const FAST_PUBLISH_MAX_BYTES = 2 * 1024;
 const REQUEST_TIMEOUT_MS = 12_000;
-const CHUNK_TIMEOUT_MS = 8_000;
+// A same-origin POST can take 20+ seconds on the target network even when it
+// eventually succeeds. The old 8s abort turned slow-but-healthy responses into
+// repeated retries and left publishing incomplete.
+const CHUNK_TIMEOUT_MS = 35_000;
 const COMPLETE_TIMEOUT_MS = 90_000;
-const CHUNK_CONCURRENCY = 2;
+// Keep one write in flight so short-lived connections do not compete with
+// each other on restrictive mobile/ISP paths.
+const CHUNK_CONCURRENCY = 1;
 const CHUNK_ATTEMPTS = 3;
 const MODE_ATTEMPTS = 2;
 const MAX_UPLOAD_ATTEMPTS = 4;
@@ -657,7 +662,7 @@ export async function probeConnection(): Promise<{
           { pad: 'x'.repeat(1000) },
           mode,
           1,
-          mode === 'get' ? 15_000 : 8_000,
+          mode === 'get' ? 30_000 : 30_000,
         );
         const payload = (await res.json().catch(() => ({}))) as { colo?: string };
         if (payload.colo) colo = payload.colo;
