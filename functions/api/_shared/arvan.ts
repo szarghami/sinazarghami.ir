@@ -380,7 +380,11 @@ export function buildCompleteXml(parts: { partNumber: number; etag: string }[]):
 export function isSafeArvanKey(config: ArvanConfig, key: string): boolean {
   if (!key.startsWith(`${config.prefix}/`)) return false;
   if (key.length > 512 || key.includes('..')) return false;
-  return /^[A-Za-z0-9/._-]+$/.test(key);
+  // Object Storage keys may contain spaces. The URL parser decodes the
+  // percent-encoded path before this check, and the SigV4 path builder safely
+  // re-encodes each segment. Reject path traversal and other separators while
+  // allowing ordinary spaces used by uploaded filenames (for example `dj 3.mp4`).
+  return /^[A-Za-z0-9/._ -]+$/.test(key);
 }
 
 const MIME_EXTENSIONS: Record<string, string> = {
