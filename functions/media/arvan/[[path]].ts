@@ -46,7 +46,15 @@ async function handle(context: Context, method: 'GET' | 'HEAD'): Promise<Respons
   }
 
   const segments = context.params.path;
-  const key = (Array.isArray(segments) ? segments.join('/') : segments || '').replace(/\/{2,}/g, '/');
+  let key: string;
+  try {
+    // Pages may leave percent-encoding in a catch-all route parameter. Decode
+    // once so legitimate filenames with spaces resolve to their Object Storage key.
+    key = decodeURIComponent(Array.isArray(segments) ? segments.join('/') : segments || '')
+      .replace(/\/{2,}/g, '/');
+  } catch {
+    return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
   if (!key || !isSafeArvanKey(config, key)) {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
