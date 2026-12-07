@@ -30,7 +30,11 @@ const MAX_CHUNK = 12 * 1024;
  */
 const GET_CHUNK_MAX = 4 * 1024;
 const CONTENT_CHUNK_SIZE = 2 * 1024;
-const FAST_PUBLISH_MAX_BYTES = 2 * 1024;
+// The content JSON is much larger than 2 KB, but gzip keeps this payload
+// comfortably below the observed 40 KB safe POST limit on the target network.
+// Allow it through the single-request publish endpoint instead of dozens of
+// serial 2 KB chunks that can leave the studio spinner running for minutes.
+const FAST_PUBLISH_MAX_BYTES = 32 * 1024;
 const REQUEST_TIMEOUT_MS = 12_000;
 // A same-origin POST can take 20+ seconds on the target network even when it
 // eventually succeeds. The old 8s abort turned slow-but-healthy responses into
