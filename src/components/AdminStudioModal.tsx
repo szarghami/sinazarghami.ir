@@ -2028,6 +2028,11 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
     } finally {
       publishingRef.current = false;
       setIsPublishing(false);
+      const queued = publishQueueRef.current;
+      if (queued) {
+        publishQueueRef.current = null;
+        void persistContent(queued);
+      }
     }
   };
 

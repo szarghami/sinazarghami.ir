@@ -1,4 +1,4 @@
-import { dataUrlToParts, uploadImageFile } from './transport';
+import { dataUrlToParts } from './transport';
 import { uploadFileToArvan } from './arvanUpload';
 import { arvanProxyUrl } from './arvanUrl';
 import { videoThumbnail } from './videoEmbed';
@@ -22,9 +22,9 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
 }
 
 /**
- * اول تصویر را مستقیم در فضای ابری آروان ذخیره می‌کند. اگر آروان تنظیم
- * نشده باشد یا آپلود شکست بخورد، همان مسیر قدیمی گیت‌هاب به‌عنوان
- * جایگزین اجرا می‌شود تا پنل هیچ‌وقت قفل نشود.
+ * تصویر را مستقیم در فضای ابری آروان ذخیره می‌کند. مسیر جایگزین قدیمی، هر
+ * تکه‌ی تصویر را جداگانه در KV می‌نوشت و می‌توانست سهمیه‌ی روزانه را تمام کند؛
+ * بنابراین خطای آروان باید به‌صورت خطای واضح به پنل برگردد.
  */
 export async function smartUploadImage(
   dataUrl: string,
@@ -42,31 +42,21 @@ export async function smartUploadImage(
         kind: 'image',
         onProgress,
       });
-      return { success: true, publicUrl: uploaded.publicUrl, provider: 'arvan' };
-    } catch (arvanError) {
-      const result = await uploadImageFile(dataUrl, filename, onProgress);
-      if (!result.success || !result.publicUrl) {
-        const arvanMessage =
-          arvanError instanceof Error ? arvanError.message : 'آپلود در آروان ناموفق بود.';
-        return {
-          success: false,
-          error: `${arvanMessage} ${result.error || 'بارگذاری جایگزین در گیت‌هاب هم ناموفق بود.'}`,
-        };
-      }
       return {
         success: true,
-        publicUrl: result.publicUrl,
-        provider: 'github',
-        warning: 'آروان در دسترس نبود؛ تصویر در گیت‌هاب ذخیره شد.',
+        publicUrl: uploaded.publicUrl,
+        provider: 'arvan',
+        warning: uploaded.warning,
+      };
+    } catch (arvanError) {
+      return {
+        success: false,
+        error: arvanError instanceof Error ? arvanError.message : 'آپلود در آروان ناموفق بود.',
       };
     }
   }
 
-  const result = await uploadImageFile(dataUrl, filename, onProgress);
-  if (!result.success || !result.publicUrl) {
-    return { success: false, error: result.error || 'بارگذاری تصویر ناموفق بود.' };
-  }
-  return { success: true, publicUrl: result.publicUrl, provider: 'github' };
+  return { success: false, error: 'فرمت تصویر باید JPEG، PNG یا WebP باشد.' };
 }
 
 export function getReliableImageUrl(url?: string): string {

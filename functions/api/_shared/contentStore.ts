@@ -115,18 +115,8 @@ export async function syncContentToGitHub(
     try {
       const commitSha = await syncOnce(env, content);
       if (env.ADMIN_KV) {
-        const raw = await env.ADMIN_KV.get(CONTENT_KEY);
-        const parsed = raw ? (JSON.parse(raw) as LiveContent) : null;
-        if (parsed && parsed.version === version) {
-          await env.ADMIN_KV.put(
-            CONTENT_KEY,
-            JSON.stringify({
-              ...parsed,
-              commitSha,
-              githubSyncedAt: new Date().toISOString(),
-            } satisfies LiveContent),
-          );
-        }
+        // GitHub sync metadata is advisory. Do not rewrite the live KV value
+        // after every publish: each extra put consumes the daily free-tier cap.
         await env.ADMIN_KV.delete(CONTENT_PENDING_KEY);
       }
       return { commitSha };

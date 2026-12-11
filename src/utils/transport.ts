@@ -29,12 +29,10 @@ const MAX_CHUNK = 12 * 1024;
  * تایم‌اوت می‌شوند؛ URL چهار کیلوبایتی همیشه سالم بود. POST چنین محدودیتی ندارد.
  */
 const GET_CHUNK_MAX = 4 * 1024;
-const CONTENT_CHUNK_SIZE = 2 * 1024;
-// The content JSON is much larger than 2 KB, but gzip keeps this payload
-// comfortably below the observed 40 KB safe POST limit on the target network.
-// Allow it through the single-request publish endpoint instead of dozens of
-// serial 2 KB chunks that can leave the studio spinner running for minutes.
-const FAST_PUBLISH_MAX_BYTES = 32 * 1024;
+const CONTENT_CHUNK_SIZE = MAX_CHUNK;
+// Keep the base64 JSON envelope under the observed 40 KB safe POST limit.
+// Larger content stays compressed while it travels through the chunk API.
+const FAST_PUBLISH_MAX_BYTES = 28 * 1024;
 const REQUEST_TIMEOUT_MS = 12_000;
 // A same-origin POST can take 20+ seconds on the target network even when it
 // eventually succeeds. The old 8s abort turned slow-but-healthy responses into
@@ -233,6 +231,7 @@ async function sendChunk(
 export interface ChunkedUploadOptions {
   kind: 'content' | 'media';
   base64: string;
+  contentEncoding?: 'gzip';
   mimeType?: string;
   filename?: string;
   onProgress?: (done: number, total: number) => void;
@@ -341,6 +340,7 @@ async function finishUpload(
       uploadId: session.uploadId,
       total: session.total,
       kind: options.kind,
+      contentEncoding: options.contentEncoding,
       mimeType: options.mimeType,
       filename: options.filename,
     },
@@ -552,16 +552,10 @@ export async function publishSiteContent(content: unknown): Promise<ChunkedUploa
           `/api/content/publish?t=${Date.now()}`,
           {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Content-Encoding': 'gzip',
-            },
+            headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
             cache: 'no-store',
-            body: compressed.buffer.slice(
-              compressed.byteOffset,
-              compressed.byteOffset + compressed.byteLength,
-            ) as ArrayBuffer,
+            body: JSON.stringify({ gzipBase64: toBase64(compressed) }),
           },
           60_000,
         );
@@ -611,8 +605,13 @@ export async function publishSiteContent(content: unknown): Promise<ChunkedUploa
     }
   }
 
-  const bytes = new TextEncoder().encode(JSON.stringify(content));
-  return sendChunked({ kind: 'content', base64: toBase64(bytes), filename: 'site-data.json' });
+  const bytes = compressed || new TextEncoder().encode(JSON.stringify(content));
+  return sendChunked({
+    kind: 'content',
+    base64: toBase64(bytes),
+    contentEncoding: compressed ? 'gzip' : undefined,
+    filename: 'site-data.json',
+  });
 }
 
 export async function uploadImageFile(

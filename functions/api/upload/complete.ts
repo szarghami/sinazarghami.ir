@@ -28,6 +28,7 @@ interface CompleteBody {
   uploadId?: string;
   total?: number;
   kind?: string;
+  contentEncoding?: string;
   mimeType?: string;
   filename?: string;
 }
@@ -39,6 +40,13 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
 };
+
+async function gunzip(bytes: Uint8Array): Promise<string> {
+  const view = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const stream = new Response(view).body;
+  if (!stream) throw new Error('Empty gzip body.');
+  return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).text();
+}
 
 async function handle(request: Request, env: Env, waitUntil?: (promise: Promise<unknown>) => void): Promise<Response> {
   const session = await requireAdmin(request, env);
@@ -79,7 +87,10 @@ async function handle(request: Request, env: Env, waitUntil?: (promise: Promise<
     }
     let content: unknown;
     try {
-      content = JSON.parse(new TextDecoder().decode(bytes));
+      const text = body.contentEncoding === 'gzip'
+        ? await gunzip(bytes)
+        : new TextDecoder().decode(bytes);
+      content = JSON.parse(text);
     } catch {
       return json({ success: false, error: 'ساختار محتوا معتبر نیست.' }, 400);
     }

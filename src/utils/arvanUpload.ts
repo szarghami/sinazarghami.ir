@@ -28,6 +28,7 @@ export interface ArvanUploadResult {
   publicUrl: string;
   provider: 'arvan';
   resumed: boolean;
+  warning?: string;
 }
 
 interface MultipartState {
@@ -57,16 +58,19 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-async function callApi<T>(payload: unknown): Promise<T> {
+async function callApi<T>(payload: unknown, timeoutMs = 30_000, maxAttempts = 3): Promise<T> {
   let lastError: unknown = null;
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(API_PATH, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         cache: 'no-store',
+        signal: controller.signal,
         body: JSON.stringify(payload),
       });
       const data = (await response.json().catch(() => ({}))) as {
@@ -83,7 +87,9 @@ async function callApi<T>(payload: unknown): Promise<T> {
     } catch (error) {
       if (error instanceof ApiError && !error.retryable) throw error;
       lastError = error;
-      if (attempt < 2) await sleep(400 * (attempt + 1));
+      if (attempt < maxAttempts - 1) await sleep(400 * (attempt + 1));
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 
@@ -218,13 +224,16 @@ async function uploadSingle(
 
   // فایل تازه را برای خواندن عمومی باز می‌کنیم تا مرورگر بتواند مستقیم از
   // آروان (سرور ایرانی) بارگذاری کند، نه از مسیر جایگزین.
+  let warning: string | undefined;
   try {
-    await callApi({ action: 'acl', key: ticket.key });
+    await callApi({ action: 'acl', key: ticket.key }, 10_000, 1);
   } catch {
-    // اگر نشد، مسیر جایگزین در نمایش جبران می‌کند.
+    // The site serves Arvan images through its signed same-origin media proxy,
+    // so an unavailable ACL request must not keep the editor locked.
+    warning = 'تنظیم دسترسی مستقیم آروان انجام نشد؛ تصویر از مسیر امن سایت نمایش داده می‌شود.';
   }
 
-  return { key: ticket.key, publicUrl: ticket.publicUrl, provider: 'arvan', resumed: false };
+  return { key: ticket.key, publicUrl: ticket.publicUrl, provider: 'arvan', resumed: false, warning };
 }
 
 async function uploadMultipart(

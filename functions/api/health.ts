@@ -25,24 +25,14 @@ interface Context {
 }
 
 /**
- * تست خواندن/نوشتن KV. مقدار قبلی کلید تست بازگردانده می‌شود تا چیزی خراب نشود.
- * فقط با ?deep=1 اجرا می‌شود تا درخواست‌های عادی هزینه‌ی نوشتن نداشته باشند.
+ * بررسی فقط‌خواندنی KV. تست نوشتن برای تشخیص اتصال انجام نمی‌شود تا سهمیه‌ی
+ * محدود put با هر بار اجرای بررسی سلامت مصرف نشود.
  */
 async function probeKv(env: Env): Promise<{ bound: boolean; ok: boolean; error?: string }> {
   if (!env.ADMIN_KV) return { bound: false, ok: false, error: 'binding ADMIN_KV تنظیم نشده است.' };
   try {
-    const previous = await env.ADMIN_KV.get(KV_PROBE_KEY);
-    const marker = `ok-${Date.now()}`;
-    await env.ADMIN_KV.put(KV_PROBE_KEY, marker, { expirationTtl: 120 });
-    const value = await env.ADMIN_KV.get(KV_PROBE_KEY);
-    if (previous === null) {
-      await env.ADMIN_KV.delete(KV_PROBE_KEY);
-    } else {
-      await env.ADMIN_KV.put(KV_PROBE_KEY, previous, { expirationTtl: 120 });
-    }
-    return value === marker
-      ? { bound: true, ok: true }
-      : { bound: true, ok: false, error: 'نوشتن در KV خوانده نشد.' };
+    await env.ADMIN_KV.get(KV_PROBE_KEY);
+    return { bound: true, ok: true };
   } catch (error) {
     return {
       bound: true,
