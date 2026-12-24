@@ -13,5 +13,16 @@ export function PhotoSlideshow({ photo, alt, className = '' }: { photo: PhotoIte
   }, [photo.id, images.length]);
   const src = images.length ? getReliableImageUrl(images[index % images.length]) : '';
   if (!src) return null;
-  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={1200}
+      height={800}
+      className={className}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+    />
+  );
 }

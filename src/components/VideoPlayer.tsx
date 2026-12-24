@@ -20,10 +20,11 @@ interface HlsInstance {
   destroy: () => void;
 }
 
-const HlsVideo: React.FC<{ src: string; poster?: string; className?: string }> = ({
+const HlsVideo: React.FC<{ src: string; poster?: string; className?: string; ariaLabel?: string }> = ({
   src,
   poster,
   className = '',
+  ariaLabel = 'Video player',
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -71,6 +72,7 @@ const HlsVideo: React.FC<{ src: string; poster?: string; className?: string }> =
       controls
       playsInline
       preload="metadata"
+      aria-label={ariaLabel}
       className={`w-full h-full max-h-[70vh] bg-black object-contain ${className}`}
     >
       مرورگر شما از پخش این ویدیو پشتیبانی نمی‌کند.
@@ -148,7 +150,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
 
     if (parsed.provider === 'hls') {
-      return <HlsVideo src={parsed.embedUrl} poster={poster} className={className} />;
+      return (
+        <HlsVideo
+          src={parsed.embedUrl}
+          poster={poster}
+          className={className}
+          ariaLabel={title || (isFa ? 'پخش ویدئو' : 'Video player')}
+        />
+      );
     }
 
     if (parsed.provider === 'file' || parsed.provider === 'arvan') {
@@ -160,6 +169,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           controls
           playsInline
           preload="metadata"
+          aria-label={title || (isFa ? 'پخش ویدئو' : 'Video player')}
           className={`w-full h-full max-h-[70vh] bg-black object-contain ${className}`}
         >
           مرورگر شما از پخش این ویدیو پشتیبانی نمی‌کند.

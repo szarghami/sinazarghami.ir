@@ -226,6 +226,7 @@ export const Footer: React.FC<FooterProps> = ({
             <button
               onClick={scrollToTop}
               className="p-1.5 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 rounded-md transition-colors cursor-pointer"
+              aria-label={isFa ? 'بازگشت به بالا' : 'Back to top'}
               title={isFa ? 'بازگشت به بالا' : 'Back to top'}
             >
               <ArrowUp className="w-3.5 h-3.5" />
