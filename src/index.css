@@ -286,6 +286,9 @@ a {
 .hero-stat strong { display: block; color: var(--site-ink); font-size: clamp(1.35rem, 2.2vw, 2rem); font-weight: 700; letter-spacing: -.05em; }
 .hero-stat span { display: block; margin-top: .3rem; color: #77716a; font-size: .7rem; line-height: 1.6; }
 .hero-bleed__facets { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; min-height: 4.2rem; }
+.editorial-tech h2, .editorial-tech h3 { color: #f6f4ef; }
+.editorial-tech p { color: #c9c2b9 !important; }
+.editorial-tech .font-mono { color: #b9b0a5 !important; }
 
 .editorial-eyebrow {
   display: inline-flex;
