@@ -19,7 +19,13 @@ export const Hero: React.FC<HeroProps> = ({ content, language, onOpenPrints, onO
   const [activeFacet, setActiveFacet] = useState<'all' | 'photo' | 'expeditions' | 'code' | 'educator'>('all');
   const [slideIndex, setSlideIndex] = useState(0);
   const [lightboxPhoto, setLightboxPhoto] = useState<PhotoItem | null>(null);
-  const slides = content.photos.map((item) => ({ id: item.id, image: getPostCoverUrl(item), titleFa: item.titleFa, titleEn: item.titleEn, photo: item }));
+  const configuredPhotos = content.homeSlides?.filter((item) => item.collection === 'photos') ?? [];
+  const selectedPhotos = content.photos.filter((photo) => {
+    const selection = configuredPhotos.find((item) => item.id === photo.id);
+    return selection ? selection.general : Boolean(photo.showOnHome || photo.featured);
+  });
+  const heroPhotos = selectedPhotos.length ? selectedPhotos : content.photos.filter((photo) => photo.featured);
+  const slides = heroPhotos.map((item) => ({ id: item.id, image: getPostCoverUrl(item), titleFa: item.titleFa, titleEn: item.titleEn, photo: item }));
   const currentSlide = slides[slideIndex % Math.max(slides.length, 1)];
 
   useEffect(() => {
@@ -46,7 +52,7 @@ export const Hero: React.FC<HeroProps> = ({ content, language, onOpenPrints, onO
           <h1 className="hero-bleed__title mt-5">{isFa ? profile.nameFa : profile.nameEn}</h1>
           <p className="hero-bleed__role">{isFa ? profile.taglineFa : profile.taglineEn}</p>
           <div className="hero-bleed__rule" />
-          <p className="max-w-xl text-base leading-8 text-white/85 sm:text-lg">{isFa ? profile.heroHeadlineMainFa : profile.heroHeadlineMainEn} {isFa ? profile.heroHeadlineHighlightFa : profile.heroHeadlineHighlightEn}.</p>
+          <p className="hero-bleed__intro max-w-xl text-base leading-8 sm:text-lg">{isFa ? profile.heroHeadlineMainFa : profile.heroHeadlineMainEn} {isFa ? profile.heroHeadlineHighlightFa : profile.heroHeadlineHighlightEn}.</p>
           <div className="mt-7 flex flex-wrap items-center justify-end gap-3">
             <a href="#featured-works" className="editorial-button editorial-button--accent">{isFa ? 'مشاهده نمونه‌کارها' : 'Explore selected work'}<ArrowLeft className="h-4 w-4" /></a>
             <button type="button" onClick={onOpenExpeditions} className="hero-bleed__link"><Compass className="h-4 w-4" />{isFa ? 'اکسپدیشن‌ها و سفرها' : 'Expeditions & stories'}</button>
