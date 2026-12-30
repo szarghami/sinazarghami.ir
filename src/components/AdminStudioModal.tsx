@@ -172,6 +172,7 @@ import {
   Film,
   Link2,
   Loader2,
+  Wrench,
 } from 'lucide-react';
 
 interface AdminStudioModalProps {
@@ -219,9 +220,107 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
     | 'books'
     | 'resume'
     | 'texts'
+    | 'vehicle_log'
     | 'publish'
     | 'security'
   >('upload_studio');
+
+  type VehicleRepairEntry = {
+    id: string;
+    date: string;
+    odometer: string;
+    category: 'PM' | 'Corrective' | 'Upgrade';
+    system: string;
+    operation: string;
+    brand: string;
+    partNumber: string;
+    country: string;
+    serialNumber: string;
+    adhesive: string;
+    lubricant: string;
+    supplier: string;
+    invoice: string;
+    price: string;
+    nextService: string;
+    notes: string;
+  };
+  const VEHICLE_LOG_KEY = 'sina_private_vehicle_repair_log_v1';
+  const emptyVehicleEntry: Omit<VehicleRepairEntry, 'id'> = {
+    date: new Date().toISOString().slice(0, 10), odometer: '', category: 'PM', system: 'پیشرانه', operation: '',
+    brand: '', partNumber: '', country: '', serialNumber: '', adhesive: '', lubricant: '', supplier: '',
+    invoice: '', price: '', nextService: '', notes: '',
+  };
+  const [vehicleEntries, setVehicleEntries] = useState<VehicleRepairEntry[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(VEHICLE_LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  });
+  const [vehicleEntry, setVehicleEntry] = useState<Omit<VehicleRepairEntry, 'id'>>(emptyVehicleEntry);
+  const [vehicleLogMessage, setVehicleLogMessage] = useState('');
+  const VEHICLE_LOG_MIGRATED_KEY = `${VEHICLE_LOG_KEY}:cloud-migrated`;
+  const saveVehicleEntries = async (entries: VehicleRepairEntry[]) => {
+    setVehicleEntries(entries);
+    try {
+      window.localStorage.setItem(VEHICLE_LOG_KEY, JSON.stringify(entries));
+    } catch {
+      // The cloud copy remains the source of truth if the browser cache is unavailable.
+    }
+    setVehicleLogMessage(isFa ? 'در حال ذخیره در فضای ابری…' : 'Saving to cloud…');
+    try {
+      const response = await fetch('/api/admin/vehicle-log', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Cloud save failed.');
+      try { window.localStorage.setItem(VEHICLE_LOG_MIGRATED_KEY, 'true'); } catch { /* Cloud copy is already saved. */ }
+      setVehicleLogMessage('');
+    } catch (error) {
+      setVehicleLogMessage(error instanceof Error ? error.message : (isFa ? 'ذخیره در فضای ابری ناموفق بود؛ نسخه محلی حفظ شد.' : 'Cloud save failed; local copy was kept.'));
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch('/api/admin/vehicle-log', { credentials: 'same-origin' });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.entries)) throw new Error(result.error || 'Cloud load failed.');
+        if (cancelled) return;
+        const cloudEntries = result.entries as VehicleRepairEntry[];
+        let localEntries: VehicleRepairEntry[] = [];
+        let migrationComplete = false;
+        try {
+          const raw = window.localStorage.getItem(VEHICLE_LOG_KEY);
+          const parsed: unknown = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) localEntries = parsed.filter((entry): entry is VehicleRepairEntry => entry && typeof entry.id === 'string');
+          migrationComplete = window.localStorage.getItem(VEHICLE_LOG_MIGRATED_KEY) === 'true';
+        } catch { /* Continue with the cloud records when local storage cannot be read. */ }
+
+        const merged = migrationComplete ? cloudEntries : [...new Map([...cloudEntries, ...localEntries].map((entry) => [entry.id, entry])).values()];
+        setVehicleEntries(merged);
+        try { window.localStorage.setItem(VEHICLE_LOG_KEY, JSON.stringify(merged)); } catch { /* Cloud data stays available. */ }
+        const needsMigration = !migrationComplete && localEntries.some((entry) => !cloudEntries.some((cloudEntry) => cloudEntry.id === entry.id));
+        if (needsMigration) {
+          const saveResponse = await fetch('/api/admin/vehicle-log', {
+            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ entries: merged }),
+          });
+          const saveResult = await saveResponse.json();
+          if (!saveResponse.ok || !saveResult.success) throw new Error(saveResult.error || 'Cloud migration failed.');
+        }
+        try { window.localStorage.setItem(VEHICLE_LOG_MIGRATED_KEY, 'true'); } catch { /* Avoid blocking the cloud log. */ }
+        setVehicleLogMessage('');
+      } catch (error) {
+        if (!cancelled) setVehicleLogMessage(error instanceof Error ? error.message : (isFa ? 'دریافت دفترچه از فضای ابری ناموفق بود.' : 'Could not load the cloud log.'));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isAuthenticated]);
 
   // استیت فرم پروفایل، متن‌ها و اطلاعات تماس
   const [profileForm, setProfileForm] = useState<ProfileContent>(content.profile);
@@ -2347,6 +2446,17 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
               >
                 <Type className="w-3.5 h-3.5" />
                 <span>{isFa ? 'متن‌ها، آمارها و تماس' : 'Brand & Texts'}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('vehicle_log')}
+                className={`pb-3 px-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                  activeTab === 'vehicle_log' ? 'border-amber-700 text-stone-950 font-bold' : 'border-transparent hover:text-stone-950'
+                }`}
+              >
+                <Wrench className="w-3.5 h-3.5 text-amber-700" />
+                <span>{isFa ? 'دفترچه تعمیرات خودرو' : 'Vehicle Repair Log'}</span>
+                <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded-full font-mono">{vehicleEntries.length}</span>
               </button>
 
               <button
@@ -5736,7 +5846,40 @@ export const AdminStudioModal: React.FC<AdminStudioModalProps> = ({
                 </div>
               </div>
             )}
-          </div>
+{activeTab === 'vehicle_log' && (
+              <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto w-full">
+                <div>
+                  <h3 className="text-lg font-bold text-stone-900">{isFa ? 'دفترچه تعمیرات خودروی شخصی' : 'Personal vehicle maintenance log'}</h3>
+                  <p className="text-xs text-stone-500 mt-1">{isFa ? 'اطلاعات فقط در حافظه محلی همین مرورگر ذخیره می‌شود و در سایت منتشر نمی‌شود.' : 'Records stay in this browser’s local storage and are not published to the website.'}</p>
+                </div>
+                <form className="bg-stone-50 border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-4" onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!vehicleEntry.date || !vehicleEntry.odometer || !vehicleEntry.operation.trim()) return;
+                  saveVehicleEntries([{ ...vehicleEntry, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` }, ...vehicleEntries]);
+                  setVehicleEntry({ ...emptyVehicleEntry, date: new Date().toISOString().slice(0, 10) });
+                }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <label className="text-xs text-stone-700 space-y-1"><span>{isFa ? 'تاریخ دقیق' : 'Date'} *</span><input required type="date" value={vehicleEntry.date} onChange={e => setVehicleEntry({ ...vehicleEntry, date: e.target.value })} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" /></label>
+                    <label className="text-xs text-stone-700 space-y-1"><span>{isFa ? 'کارکرد کیلومترشمار' : 'Odometer (km)'} *</span><input required inputMode="numeric" value={vehicleEntry.odometer} onChange={e => setVehicleEntry({ ...vehicleEntry, odometer: e.target.value })} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" /></label>
+                    <label className="text-xs text-stone-700 space-y-1"><span>{isFa ? 'دسته‌بندی' : 'Category'}</span><select value={vehicleEntry.category} onChange={e => setVehicleEntry({ ...vehicleEntry, category: e.target.value as VehicleRepairEntry['category'] })} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"><option value="PM">{isFa ? 'پیشگیرانه (PM)' : 'Preventive (PM)'}</option><option value="Corrective">{isFa ? 'خرابی / تعمیر غیرمنتظره' : 'Corrective'}</option><option value="Upgrade">{isFa ? 'ارتقا' : 'Upgrade'}</option></select></label>
+                    <label className="text-xs text-stone-700 space-y-1"><span>{isFa ? 'سیستم درگیر' : 'System'}</span><select value={vehicleEntry.system} onChange={e => setVehicleEntry({ ...vehicleEntry, system: e.target.value })} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm">{['پیشرانه', 'تعلیق', 'ترمز', 'انتقال قدرت', 'برق و الکترونیک', 'خنک‌کاری', 'بدنه', 'تهویه', 'سایر'].map(x => <option key={x} value={x}>{isFa ? x : ({ 'پیشرانه': 'Engine', 'تعلیق': 'Suspension', 'ترمز': 'Brakes', 'انتقال قدرت': 'Drivetrain', 'برق و الکترونیک': 'Electrical & electronics', 'خنک‌کاری': 'Cooling', 'بدنه': 'Body', 'تهویه': 'Air conditioning', 'سایر': 'Other' } as Record<string, string>)[x]}</option>)}</select></label>
+                    <label className="text-xs text-stone-700 space-y-1 sm:col-span-2"><span>{isFa ? 'شرح عملیات' : 'Work performed'} *</span><input required value={vehicleEntry.operation} onChange={e => setVehicleEntry({ ...vehicleEntry, operation: e.target.value })} placeholder={isFa ? 'مثلاً تعویض لنت جلو' : 'e.g. front brake pad replacement'} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" /></label>
+                    {([
+                      ['brand', isFa ? 'برند قطعه' : 'Part brand'], ['partNumber', isFa ? 'پارت‌نامبر دقیق (OEM)' : 'OEM part number'], ['country', isFa ? 'کشور سازنده' : 'Country of manufacture'], ['serialNumber', isFa ? 'شماره سریال' : 'Serial number'], ['adhesive', isFa ? 'نوع چسب / گریس مصرفی' : 'Adhesive / grease used'], ['lubricant', isFa ? 'مشخصات دقیق روانکار' : 'Lubricant specification'], ['supplier', isFa ? 'فروشگاه / تأمین‌کننده' : 'Supplier'], ['invoice', isFa ? 'شماره فاکتور' : 'Invoice number'], ['price', isFa ? 'قیمت قطعه' : 'Part price'], ['nextService', isFa ? 'موعد یا کیلومتر سرویس بعدی' : 'Next service date / km'],
+                    ] as const).map(([key, label]) => <label key={key} className="text-xs text-stone-700 space-y-1"><span>{label}</span><input value={vehicleEntry[key]} onChange={e => setVehicleEntry({ ...vehicleEntry, [key]: e.target.value })} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" /></label>)}
+                    <label className="text-xs text-stone-700 space-y-1 sm:col-span-2 lg:col-span-3"><span>{isFa ? 'یادداشت فنی کارگاهی' : 'Workshop notes'}</span><textarea rows={2} value={vehicleEntry.notes} onChange={e => setVehicleEntry({ ...vehicleEntry, notes: e.target.value })} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm resize-y" /></label>
+                  </div>
+                  <div className="flex items-center gap-3"><button type="submit" className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white text-sm font-semibold rounded-lg">{isFa ? 'ثبت در دفترچه' : 'Save record'}</button>{vehicleLogMessage && <span role="status" className="text-xs text-red-700">{vehicleLogMessage}</span>}</div>
+                </form>
+                <div className="space-y-3">
+                  {vehicleEntries.length === 0 && <p className="text-sm text-stone-500 text-center py-8">{isFa ? 'هنوز سابقه‌ای ثبت نشده است.' : 'No records yet.'}</p>}
+                  {vehicleEntries.map(entry => <article key={entry.id} className="border border-stone-200 rounded-xl p-4 bg-white">
+                    <div className="flex justify-between items-start gap-3"><div><h4 className="font-bold text-stone-900">{entry.operation}</h4><p className="text-xs text-stone-500 mt-1">{entry.date} · {entry.odometer} {isFa ? 'کیلومتر' : 'km'} · {entry.system} · {isFa ? ({ PM: 'پیشگیرانه', Corrective: 'تعمیر غیرمنتظره', Upgrade: 'ارتقا' } as const)[entry.category] : entry.category}</p></div><button type="button" onClick={() => saveVehicleEntries(vehicleEntries.filter(item => item.id !== entry.id))} aria-label={isFa ? 'حذف سابقه' : 'Delete record'} className="p-2 text-red-700 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 mt-3 text-xs text-stone-600">{([['brand', isFa ? 'برند' : 'Brand'], ['partNumber', isFa ? 'پارت‌نامبر' : 'Part no.'], ['country', isFa ? 'کشور سازنده' : 'Origin'], ['serialNumber', isFa ? 'سریال' : 'Serial'], ['adhesive', isFa ? 'چسب/گریس' : 'Adhesive/grease'], ['lubricant', isFa ? 'روانکار' : 'Lubricant'], ['supplier', isFa ? 'تأمین‌کننده' : 'Supplier'], ['invoice', isFa ? 'فاکتور' : 'Invoice'], ['price', isFa ? 'قیمت' : 'Price'], ['nextService', isFa ? 'سرویس بعدی' : 'Next service'], ['notes', isFa ? 'یادداشت' : 'Notes']] as const).filter(([key]) => entry[key]).map(([key, label]) => <p key={key}><span className="font-semibold">{label}:</span> {entry[key]}</p>)}</div>
+                  </article>)}
+                </div>
+              </div>
+            )}          </div>
         )}
       </div>
       <ToastHost toast={toast} onDismiss={dismiss} />
